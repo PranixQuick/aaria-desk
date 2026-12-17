@@ -16,7 +16,8 @@ permissions: {}
 jobs:
   scorecard:
     name: scorecard
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+
     timeout-minutes: 20
     permissions:
       contents: read          # read the code
