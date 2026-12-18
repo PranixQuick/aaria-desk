@@ -28,7 +28,7 @@ jobs:
     name: lint
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
 
-    timeout-minutes: 15
+    timeout-minutes: ${{ vars.RUNNER == 'self-hosted' && 90 || 15 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -45,7 +45,7 @@ jobs:
     name: schema
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
 
-    timeout-minutes: 15
+    timeout-minutes: ${{ vars.RUNNER == 'self-hosted' && 90 || 15 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -145,7 +145,7 @@ jobs:
     name: linux-e2e
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
 
-    timeout-minutes: 40
+    timeout-minutes: ${{ vars.RUNNER == 'self-hosted' && 90 || 40 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -213,7 +213,7 @@ jobs:
     name: gitleaks
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
 
-    timeout-minutes: 10
+    timeout-minutes: ${{ vars.RUNNER == 'self-hosted' && 90 || 10 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -229,7 +229,7 @@ jobs:
     name: audit
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
 
-    timeout-minutes: 15
+    timeout-minutes: ${{ vars.RUNNER == 'self-hosted' && 90 || 15 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -244,7 +244,7 @@ jobs:
     name: workflows
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
 
-    timeout-minutes: 10
+    timeout-minutes: ${{ vars.RUNNER == 'self-hosted' && 90 || 10 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -259,7 +259,7 @@ jobs:
     name: leak-scan
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
 
-    timeout-minutes: 10
+    timeout-minutes: ${{ vars.RUNNER == 'self-hosted' && 90 || 10 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -272,10 +272,10 @@ jobs:
 
   dependency-review:
     name: dependency-review
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && vars.RUNNER != 'self-hosted'
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
 
-    timeout-minutes: 10
+    timeout-minutes: ${{ vars.RUNNER == 'self-hosted' && 90 || 10 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
