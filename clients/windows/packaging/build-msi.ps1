@@ -65,8 +65,6 @@ try {
   $env:RUSTFLAGS = $PreviousRustFlags
 }
 Copy-Item -LiteralPath (Join-Path $Root "clients\target\release\freefall-windows.exe") -Destination (Join-Path $Stage "bin")
-& $HostPython -I (Join-Path $Root "scripts\ci\check_msi.py") imports (Join-Path $Stage "bin\freefall-windows.exe")
-if ($LASTEXITCODE -ne 0) { throw "the client needs a Visual C++ runtime DLL (see above)" }
 
 Write-Host "2/4 python.org embeddable Python $PythonVersion, checked and signed"
 $PythonUrl = "https://www.python.org/ftp/python/$PythonVersion/python-$PythonVersion-embed-amd64.zip"
@@ -282,6 +280,12 @@ $Unsigned = @(Get-ChildItem -LiteralPath $Stage -Recurse -File | Where-Object $P
   Where-Object { (Get-AuthenticodeSignature -LiteralPath $_.FullName).Status -ne "Valid" })
 Write-Host "not signed ($($Unsigned.Count)):"
 $Unsigned | ForEach-Object { Write-Host "  $($_.FullName.Substring($Stage.Length + 1))" }
+
+# The client must not need a Visual C++ runtime DLL (a clean Windows has none).
+# Checked here, after staging and before WiX, so the steps above can be tested
+# on their own without the checkout's scripts.
+& $HostPython -I (Join-Path $Root "scripts\ci\check_msi.py") imports (Join-Path $Stage "bin\freefall-windows.exe")
+if ($LASTEXITCODE -ne 0) { throw "the client needs a Visual C++ runtime DLL (see above)" }
 
 Write-Host "4/4 MSI (WiX $WixVersion)"
 # Keep each pin in its own directory so changing -WixVersion or building

@@ -54,6 +54,11 @@ WINDOWS_KNOWN_FAILURES: dict[str, str] = {
     "tests/test_elements.py::test_tables_only_from_a_target_app_client": TMP_PATH,
     # tests/test_safety_tasks_capture.py
     "tests/test_safety_tasks_capture.py::test_run_logs_are_owner_only": POSIX_MODES,
+    # Seen failing on windows-latest at Freefall 0.3.0 (19 Dec 2026, Aaria Desk PR #2, before and after it):
+    "tests/test_doctor_data_folder.py::test_a_folder_that_cannot_be_written_is_reported": "the runner's admin can write the read-only folder (ACLs)",
+    "tests/test_doctor_data_folder.py::test_reporting_writes_nothing": POSIX_MODES,
+    "tests/test_lines_parity_fixture.py::test_event_plans_and_mappings_are_the_same": "the recorded parity table holds Mac key names (cmd); Windows maps them to the Windows key",
+    "tests/test_live_burst.py::test_resolver_retries_when_a_changed_frame_arrives": "timing: the Windows runner's clock is too coarse for the retry window",
 }
 
 
