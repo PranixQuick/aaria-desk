@@ -21,6 +21,8 @@ pub struct FakeCapture {
     /// The owner the next frames report (Private mode). None = full screen.
     pub owner: Option<TargetBinding>,
     pub grabs: Rc<RefCell<u32>>,
+    /// The window in front (title, program) the never-look check reads. None = unknown.
+    pub foreground: Rc<RefCell<Option<(String, String)>>>,
 }
 
 impl FakeCapture {
@@ -36,6 +38,7 @@ impl FakeCapture {
             windows: Vec::new(),
             owner: None,
             grabs: Rc::new(RefCell::new(0)),
+            foreground: Rc::new(RefCell::new(None)),
         }
     }
 }
@@ -72,6 +75,9 @@ impl Capture for FakeCapture {
             height: FIXTURE_SIZE[1],
             owner,
         })
+    }
+    fn foreground(&self) -> Option<(String, String)> {
+        self.foreground.borrow().clone()
     }
 }
 
@@ -185,6 +191,8 @@ pub struct FakeHandles {
     pub released: Rc<RefCell<Vec<Vec<String>>>>,
     pub fail_after: Rc<RefCell<Option<usize>>>,
     pub alive: Rc<RefCell<HashMap<u32, u64>>>,
+    /// The window in front (title, program) for the never-look check.
+    pub foreground: Rc<RefCell<Option<(String, String)>>>,
 }
 
 /// Fake backends. `target` makes the fake capture report frames from that
@@ -213,6 +221,7 @@ pub fn backends(target: Option<TargetBinding>) -> (Backends, FakeHandles) {
         released: input.released.clone(),
         fail_after: input.fail_after.clone(),
         alive: probe.alive.clone(),
+        foreground: capture.foreground.clone(),
     };
     (
         Backends {

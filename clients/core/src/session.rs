@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use crate::backend::{AxAction, Backends};
 use crate::lines::{self, Line};
 use crate::media::{self, MediaKind};
+use crate::never_look;
 use crate::owner;
 use crate::plan::{self, Mapping};
 use crate::privacy::{self, CaptureScope, FrameGuard, TargetBinding};
@@ -151,6 +152,12 @@ pub struct Client<T: Transport> {
     pub results: Vec<CommandResult>,
     /// Local Windows diagnostics, kept separate from the session log and wire results.
     refusals: Vec<InputRefusal>,
+    /// Aaria Desk never-look hold: the reason and when it began (session clock).
+    held: Option<(never_look::Reason, f64)>,
+    /// The user's own never-look words (`AARIA_NEVER_LOOK`), read once.
+    never_look_extra: Vec<String>,
+    /// The pointer of the last `client.state`, reused by hold reports.
+    last_pointer: Point,
 }
 
 impl<T: Transport> Client<T> {
@@ -180,6 +187,60 @@ impl<T: Transport> Client<T> {
             labels: Vec::new(),
             results: Vec::new(),
             refusals: Vec::new(),
+            held: None,
+            never_look_extra: never_look::user_list_from(std::env::var("AARIA_NEVER_LOOK").ok().as_deref()),
+            last_pointer: Point { x: 0.0, y: 0.0 },
+        }
+    }
+
+    /// The current never-look hold, if any (for the CLI and tests).
+    pub fn frames_held(&self) -> Option<never_look::Reason> {
+        self.held.map(|(r, _)| r)
+    }
+
+    /// Set the user's own never-look words (tests; normally `AARIA_NEVER_LOOK`).
+    pub fn set_never_look_extra(&mut self, words: Vec<String>) {
+        self.never_look_extra = words;
+    }
+
+    fn held_state(&self) -> ClientState {
+        ClientState {
+            held: Vec::new(),
+            frontmost_app: None,
+            pointer: self.last_pointer,
+            drive_consent: (self.cfg.mode == Mode::Drive).then_some(self.cfg.drive_consent),
+            frames_held: self.held.map(|(r, _)| r.wire().to_string()),
+            frames_held_since: self.held.map(|(_, since)| since),
+        }
+    }
+
+    /// Hold or release frames for the window in front (never-look list).
+    /// Returns true while frames are held. A change is reported to the brain
+    /// at once in `client.state`, so it acts on nothing it has not seen.
+    fn check_never_look(&mut self) -> Result<bool, String> {
+        let reason = self
+            .b
+            .capture
+            .foreground()
+            .and_then(|(title, program)| never_look::check(&title, &program, &self.never_look_extra));
+        match (reason, self.held) {
+            (Some(r), Some((old, _))) if r == old => Ok(true),
+            (Some(r), _) => {
+                let since = self.held.map(|(_, s)| s).unwrap_or_else(|| self.now());
+                self.held = Some((r, since));
+                self.log.push(format!("frames held: {}", r.wire()));
+                let state = self.held_state();
+                self.send(ev::CLIENT_STATE, &state)?;
+                Ok(true)
+            }
+            (None, Some(_)) => {
+                self.held = None;
+                self.log.push("frames flow again".into());
+                let state = self.held_state();
+                self.send(ev::CLIENT_STATE, &state)?;
+                Ok(false)
+            }
+            (None, None) => Ok(false),
         }
     }
 
@@ -298,6 +359,11 @@ impl<T: Transport> Client<T> {
         // Live layout first (#748): bounds, windows and input must agree
         // with the OS right now, not with startup coordinates.
         self.b.capture.refresh();
+        // Aaria Desk never-look list: nothing is captured while a password
+        // manager, bank, sign-in or secret-key window is in front.
+        if self.check_never_look()? {
+            return Ok(false);
+        }
         let display = self.cfg.scope.display();
         let bounds = self.b.capture.display_bounds(display).ok_or("unknown display")?;
         let windows = self.b.capture.windows();
@@ -764,11 +830,14 @@ impl<T: Transport> Client<T> {
         pointer: Point,
         frontmost: Option<TargetBinding>,
     ) -> Result<(), String> {
+        self.last_pointer = pointer;
         let state = ClientState {
             held,
             frontmost_app: privacy::frontmost_for_wire(frontmost, &self.cfg.scope),
             pointer,
             drive_consent: (self.cfg.mode == Mode::Drive).then_some(self.cfg.drive_consent),
+            frames_held: self.held.map(|(r, _)| r.wire().to_string()),
+            frames_held_since: self.held.map(|(_, since)| since),
         };
         self.send(ev::CLIENT_STATE, &state)
     }

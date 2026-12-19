@@ -31,6 +31,13 @@ pub trait Capture {
     /// Windows: Windows.Graphics.Capture (per window in Private mode).
     /// Linux: X11 per-window capture, or the ScreenCast portal on Wayland.
     fn grab(&mut self, display: u32, plan: &CapturePlan) -> Result<Frame, String>;
+    /// The window in front: its title and its program's file name or path,
+    /// read on this machine for the never-look list (`never_look`) and never
+    /// sent. None when the backend cannot tell (frames then follow the usual
+    /// rules).
+    fn foreground(&self) -> Option<(String, String)> {
+        None
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

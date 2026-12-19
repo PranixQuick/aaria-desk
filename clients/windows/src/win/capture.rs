@@ -386,6 +386,10 @@ impl Capture for WinCapture {
         probe::windows().into_iter().map(|(_, w)| w).collect()
     }
 
+    fn foreground(&self) -> Option<(String, String)> {
+        probe::foreground()
+    }
+
     fn grab(&mut self, display: u32, plan: &CapturePlan) -> Result<Frame, String> {
         let Some(keep) = &plan.keep else {
             // Full screen: the monitor, cropped to the plan's region.
