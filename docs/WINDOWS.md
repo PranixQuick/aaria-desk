@@ -53,6 +53,11 @@ files, the Start menu entry and the PATH entry.
 - It never types passwords, card or bank numbers, or one-time codes, and never
   solves CAPTCHAs.
 - Anything that sends, deletes or pays asks you first.
-- Next (AD-2): a "never look" list so it does not capture password managers,
-  banking pages or secret-key pages, and speech recognition that stays on the
-  laptop.
+- **Never look:** while a password manager, a bank or payment page, a sign-in
+  or one-time-code page, or a page that shows secret keys (Supabase API keys,
+  Vercel environment variables, GitHub tokens, Doppler, `.env` files) is in
+  front, Aaria Desk sends no picture of the screen at all and waits. It
+  checks only the window's title and program name, on your laptop; the title
+  is never sent. Add your own words with the `AARIA_NEVER_LOOK` setting,
+  comma separated (for example `Tally, salary sheet`).
+- Next: speech recognition that stays on the laptop by default.

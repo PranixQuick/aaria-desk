@@ -117,8 +117,8 @@ pub fn class_name(h: HWND) -> String {
     String::from_utf16_lossy(&buf[..n.max(0) as usize])
 }
 
-/// A window's title (only read to list the windows `--private NAME`
-/// considered when none matched).
+/// A window's title (read to list the windows `--private NAME` considered
+/// when none matched, and for the never-look check; never sent).
 pub fn title(raw: isize) -> String {
     let mut buf = [0u16; 256];
     // SAFETY: buf is a valid out buffer; a stale handle yields 0 characters.
@@ -210,6 +210,20 @@ impl ProcessProbe for WinProbe {
     fn start_time(&self, pid: u32) -> Option<u64> {
         start_time(pid)
     }
+}
+
+/// The window in front: its title and its app's image path (the app behind a
+/// Store app frame), for Aaria Desk's never-look list. Read on this machine
+/// only; never sent. None when no window is in front (the secure desktop of a
+/// UAC prompt, a locked screen).
+pub fn foreground() -> Option<(String, String)> {
+    // SAFETY: no arguments; returns a null handle when nothing is in front.
+    let h = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+    if h.0.is_null() {
+        return None;
+    }
+    let (pid, _) = owner_of(h);
+    Some((title(h.0 as isize), image_path(pid).unwrap_or_default()))
 }
 
 #[cfg(test)]

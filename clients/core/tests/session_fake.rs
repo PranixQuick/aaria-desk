@@ -1042,3 +1042,68 @@ fn off_target_window_hints_stay_gated_to_exact_windows_background_post_failures(
     assert_eq!(r[0]["error"], "no_target_app");
     assert!(c.refusal_hints().next().is_none());
 }
+
+#[test]
+fn never_look_holds_every_frame_while_a_bank_or_secret_page_is_in_front() {
+    // Aaria Desk AD-2: no frame (not even a blurred one) while a sensitive
+    // window is in front; the brain is told why, without the window title.
+    let (mut c, mut brain, h) = session(Mode::DryRun, false);
+    *h.foreground.borrow_mut() = Some(("Notes - Notepad".into(), "notepad.exe".into()));
+    assert!(c.capture_once().unwrap());
+    brain.expect("media");
+    brain.expect("media.frame.meta");
+    let grabs = *h.grabs.borrow();
+
+    *h.foreground.borrow_mut() = Some((
+        "Welcome to HDFC Bank NetBanking - Microsoft Edge".into(),
+        "msedge.exe".into(),
+    ));
+    assert!(!c.capture_once().unwrap(), "no frame while the bank is in front");
+    let state = brain.expect("client.state");
+    let why = state["frames_held"].as_str().unwrap();
+    assert!(why.starts_with("never-look:"), "{why}");
+    assert!(
+        !why.to_lowercase().contains("hdfc"),
+        "the title never leaves the machine: {why}"
+    );
+    assert!(state["frames_held_since"].as_f64().is_some());
+    // Still held on the next cycle: nothing grabbed, nothing sent, no repeat report.
+    assert!(!c.capture_once().unwrap());
+    assert!(brain.idle());
+    assert_eq!(*h.grabs.borrow(), grabs, "the screen was not even read");
+    assert!(c.frames_held().is_some());
+
+    // A secret-key page holds too; the reason changes, the start time stays.
+    *h.foreground.borrow_mut() = Some(("API Keys | Supabase - Google Chrome".into(), "chrome.exe".into()));
+    assert!(!c.capture_once().unwrap());
+    let again = brain.expect("client.state");
+    assert_ne!(again["frames_held"], state["frames_held"]);
+    assert_eq!(again["frames_held_since"], state["frames_held_since"]);
+
+    // Back to an ordinary window: the brain hears the hold is over, then gets a frame.
+    *h.foreground.borrow_mut() = Some(("Notes - Notepad".into(), "notepad.exe".into()));
+    assert!(c.capture_once().unwrap());
+    let clear = brain.expect("client.state");
+    assert!(clear.get("frames_held").is_none(), "{clear}");
+    brain.expect("media");
+    brain.expect("media.frame.meta");
+    assert!(c.frames_held().is_none());
+}
+
+#[test]
+fn never_look_follows_the_users_own_list_and_unknown_windows_still_flow() {
+    let (mut c, mut brain, h) = session(Mode::DryRun, false);
+    // A backend that cannot tell what is in front: frames follow the usual rules.
+    assert!(c.capture_once().unwrap());
+    brain.expect("media");
+    brain.expect("media.frame.meta");
+    c.set_never_look_extra(vec!["salary sheet".into()]);
+    *h.foreground.borrow_mut() = Some(("Salary Sheet 2026 - Excel".into(), "EXCEL.EXE".into()));
+    assert!(!c.capture_once().unwrap());
+    assert!(
+        brain.expect("client.state")["frames_held"]
+            .as_str()
+            .unwrap()
+            .contains("your own")
+    );
+}
