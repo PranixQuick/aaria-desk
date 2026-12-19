@@ -54,8 +54,9 @@ def pins(out: Path | None) -> list[str]:
 # ---------------------------------------------------------------- leaks
 # A home folder of a real machine, and an email that is not a placeholder or
 # a GitHub noreply address. The same rules the public tree is exported under.
+# "me" (C:\Users\me) is the placeholder the Windows prompt teaches paths with.
 MACHINE_PATH = re.compile(
-    r"/Users/(?!Shared\b)[A-Za-z0-9._-]+|/home/[a-z][a-z0-9._-]+|[A-Z]:\\{1,2}Users\\{1,2}(?!runneradmin\b)\w+"
+    r"/Users/(?!Shared\b)[A-Za-z0-9._-]+|/home/[a-z][a-z0-9._-]+|[A-Z]:\\{1,2}Users\\{1,2}(?!runneradmin\b|me\b)\w+"
 )
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[A-Za-z][\w.-]*")
 EMAIL_OK = re.compile(r"@(example\.(com|org|net)|users\.noreply\.github\.com)$")
