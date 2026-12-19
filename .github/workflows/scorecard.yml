@@ -18,7 +18,7 @@ jobs:
     name: scorecard
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
 
-    timeout-minutes: ${{ vars.RUNNER == 'self-hosted' && 90 || 20 }}
+    timeout-minutes: 20
     permissions:
       contents: read          # read the code
       security-events: write  # upload results to code scanning
