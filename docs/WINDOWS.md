@@ -1,0 +1,58 @@
+# Aaria Desk on Windows
+
+Aaria Desk is a Pranix AI Labs product. It is built on Freefall
+(github.com/walidboulanouar/freefall, MIT licence); the original licence is in
+`LICENSE` and is installed with the app as `LICENSE.txt`.
+
+## What you get
+
+One installer file, `AariaDesk-windows-x64.msi`. It installs:
+
+- the Aaria Desk Windows client and its "brain" (with its own Python inside, so
+  nothing else needs installing);
+- a Start menu entry called **Aaria Desk**;
+- an entry in **Settings → Apps → Installed apps** called **Aaria Desk**,
+  publisher **Pranix AI Labs**, so it can be removed like any other app.
+
+It installs into `C:\Program Files\Aaria Desk`.
+
+## Where to download it
+
+Every pull request and every change to `main` builds the installer, installs it
+on a clean Windows machine, checks it, and removes it again. The checked
+installer is kept for 7 days:
+
+1. Open the repository on GitHub, then **Actions → CI**.
+2. Open the newest run with a green tick.
+3. Scroll to **Artifacts** and download **AariaDesk-windows-x64-msi**.
+4. Unzip it; inside is `AariaDesk-windows-x64.msi`.
+
+## Install
+
+1. Double-click `AariaDesk-windows-x64.msi`.
+2. Windows may say the publisher is unknown (the installer is not code-signed
+   yet). Choose **More info → Run anyway** only if you downloaded it from the
+   PranixQuick/aaria-desk Actions page yourself.
+3. Accept the licence, then **Install**. The last page says where it went.
+
+## Start
+
+Open the Start menu and choose **Aaria Desk**. A window opens, starts the brain
+in a second (minimised) window, and asks: *What should Aaria Desk do?*
+
+Today the Windows version is a preview: it plans each task and shows what it
+would do, but does not click or type yet. Press **Esc twice** to stop a task.
+
+## Remove
+
+**Settings → Apps → Installed apps → Aaria Desk → Uninstall.** This removes the
+files, the Start menu entry and the PATH entry.
+
+## Safety, now and next
+
+- It never types passwords, card or bank numbers, or one-time codes, and never
+  solves CAPTCHAs.
+- Anything that sends, deletes or pays asks you first.
+- Next (AD-2): a "never look" list so it does not capture password managers,
+  banking pages or secret-key pages, and speech recognition that stays on the
+  laptop.
