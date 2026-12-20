@@ -43,6 +43,21 @@ in a second (minimised) window, and asks: *What should Aaria Desk do?*
 Today the Windows version is a preview: it plans each task and shows what it
 would do, but does not click or type yet. Press **Esc twice** to stop a task.
 
+## Speak instead of typing
+
+At *What should Aaria Desk do?* press **Enter** on an empty line and speak.
+Aaria Desk waits until you stop talking, turns your words into text **on this
+laptop**, shows "You said: ..." and runs it like a typed task. Telugu, Hindi
+and English all work.
+
+- The first time, it asks to download the on-device speech model (about
+  250 MB, once, checked against its fingerprint). After that your voice never
+  leaves the laptop.
+- To fix the language instead of letting it detect, set `AARIA_LANGUAGE` to
+  `te`, `hi` or `en` (Settings → System → About → Advanced system settings →
+  Environment Variables).
+- From a terminal: `freefall hear --language te` prints what it heard.
+
 ## Remove
 
 **Settings → Apps → Installed apps → Aaria Desk → Uninstall.** This removes the
@@ -60,4 +75,4 @@ files, the Start menu entry and the PATH entry.
   checks only the window's title and program name, on your laptop; the title
   is never sent. Add your own words with the `AARIA_NEVER_LOOK` setting,
   comma separated (for example `Tally, salary sheet`).
-- Next: speech recognition that stays on the laptop by default.
+- Voice is turned into text on the laptop by default (above).

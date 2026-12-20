@@ -1,0 +1,134 @@
+"""Aaria Desk `freefall hear`: one spoken request, transcribed on this computer
+by default (audio/hear.py)."""
+
+from __future__ import annotations
+
+import asyncio
+import math
+import struct
+import types
+
+import pytest
+
+from freefall.audio import hear
+
+RATE = 16000
+
+
+def tone(seconds: float, amp: int = 8000) -> bytes:
+    n = int(RATE * seconds)
+    return b"".join(struct.pack("<h", int(amp * math.sin(2 * math.pi * 220 * i / RATE))) for i in range(n))
+
+
+def quiet(seconds: float) -> bytes:
+    return b"\x00\x00" * int(RATE * seconds)
+
+
+async def chunks_of(pcm: bytes, chunk_s: float = 0.03):
+    step = int(RATE * chunk_s) * 2
+    for i in range(0, len(pcm), step):
+        yield pcm[i : i + step], RATE
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+def test_records_from_speech_start_until_a_pause():
+    audio = quiet(0.5) + tone(1.0) + quiet(1.5) + tone(1.0)
+    pcm, rate = run(hear.record_utterance(chunks_of(audio)))
+    assert rate == RATE
+    seconds = len(pcm) / 2 / RATE
+    # the first spoken part plus the pause that ends it, not the second part
+    assert 1.0 <= seconds < 2.6, seconds
+
+
+def test_waits_only_so_long_for_speech():
+    with pytest.raises(hear.NothingHeard, match="did not hear"):
+        run(hear.record_utterance(chunks_of(quiet(3.0)), wait_s=1.0))
+
+
+def test_stops_at_the_time_limit():
+    pcm, _ = run(hear.record_utterance(chunks_of(tone(6.0)), max_s=2.0))
+    assert len(pcm) / 2 / RATE <= 2.5
+
+
+def test_returns_the_words_without_noise_tags():
+    async def transcribe(pcm, rate):
+        assert pcm and rate == RATE
+        return "[BLANK_AUDIO] అబ్బాయికి కాల్ చెయ్యి"
+
+    text = run(hear.hear_once(chunks_of(quiet(0.3) + tone(1.0) + quiet(1.2)), transcribe))
+    assert text == "అబ్బాయికి కాల్ చెయ్యి"
+
+
+def test_noise_only_is_nothing_heard():
+    async def transcribe(pcm, rate):
+        return "(coughing)"
+
+    with pytest.raises(hear.NothingHeard, match="no words"):
+        run(hear.hear_once(chunks_of(tone(1.0) + quiet(1.2)), transcribe))
+
+
+def test_the_default_stays_on_this_computer_and_knows_telugu_and_hindi():
+    from freefall.audio.local_speech import MODELS, is_local
+
+    assert is_local(hear.DEFAULT_STT)
+    assert hear.DEFAULT_STT in MODELS
+    assert {"te", "hi", "en"} <= set(hear.AARIA_LANGUAGES)
+
+
+def test_cli_says_what_to_do_when_the_model_is_not_downloaded(monkeypatch, capsys):
+    from freefall.audio import local_speech
+
+    monkeypatch.setattr(local_speech, "problem", lambda spec: f"The speech model {spec} is not downloaded.")
+    args = types.SimpleNamespace(stt="", language="te", wait=8.0, max_seconds=15.0)
+    assert hear.run(args) == 3
+    assert "whisper:small is not downloaded" in capsys.readouterr().err
+
+
+def test_cli_rejects_a_bad_language(capsys):
+    args = types.SimpleNamespace(stt="", language="telugu!", wait=8.0, max_seconds=15.0)
+    assert hear.run(args) == 2
+    assert "unknown language" in capsys.readouterr().err
+
+
+def test_cli_prints_only_the_words(monkeypatch, capsys):
+    from freefall.audio import local_speech, sources, stt
+
+    monkeypatch.setattr(local_speech, "problem", lambda spec: None)
+    monkeypatch.setattr(sources, "mic_chunks", lambda: chunks_of(quiet(0.3) + tone(1.0) + quiet(1.2)))
+
+    class Fake:
+        async def transcribe(self, pcm, rate):
+            return "open my pull requests"
+
+    monkeypatch.setattr(stt, "make_stt", lambda spec, cfg: Fake())
+    args = types.SimpleNamespace(stt="", language="", wait=8.0, max_seconds=15.0)
+    assert hear.run(args) == 0
+    assert capsys.readouterr().out == "open my pull requests\n"
+
+
+def test_hear_is_a_cli_command():
+    from freefall import cli
+
+    parser = cli.build_parser() if hasattr(cli, "build_parser") else None
+    if parser is None:
+        pytest.skip("no parser factory to inspect")
+    ns = parser.parse_args(["hear", "--language", "te"])
+    assert ns.func is cli.cmd_hear and ns.language == "te"
+
+
+def test_the_windows_launcher_speaks_on_an_empty_line_and_asks_before_downloading():
+    from pathlib import Path
+
+    start = (Path(__file__).parents[1] / "clients/windows/packaging/freefall.cmd").read_text(encoding="ascii")
+    assert "if not defined TASK goto speak" in start
+    assert '"%PY%" -I -B -m freefall.cli hear --language "%AARIA_LANGUAGE%"' in start
+    # exit 3 = the model is missing: ask first, download only on Y, then listen again
+    assert 'if "%CODE%"=="3" goto need_model' in start
+    ask = start.index("Download it now? (Y/N)")
+    assert start.index('if /i not "%OK%"=="Y" goto ask', ask) < start.index("speech-model install whisper:small", ask)
+    # the spoken words go to the client exactly like a typed task
+    assert start.index(":run_task") < start.index('"!CLIENT!" --text "!TASK!"')
+    assert "chcp 65001" in start, "Telugu and Hindi text must survive the console"

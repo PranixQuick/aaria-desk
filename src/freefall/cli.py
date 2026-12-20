@@ -1574,6 +1574,17 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["parakeet:v3", "canary:180m-flash", "whisper:small", "whisper:turbo"],
     )
     speech.set_defaults(func=cmd_speech_model)
+    hear = sub.add_parser(
+        "hear",
+        help="Aaria Desk: listen once on the microphone and print the words (on this computer by default)",
+    )
+    hear.add_argument(
+        "--stt", default="", help="speech-to-text; default whisper:small, on this computer (te, hi, en and more)"
+    )
+    hear.add_argument("--language", default="", help="te, hi, en or any ISO 639-1 code; empty: detect")
+    hear.add_argument("--wait", type=float, default=8.0, help="seconds to wait for you to start talking")
+    hear.add_argument("--max-seconds", type=float, default=15.0, help="the longest request it records")
+    hear.set_defaults(func=cmd_hear)
     mcp = sub.add_parser("mcp", help="expose local brain tools over stdio or HTTP")
     mcp.add_argument("--http", metavar="127.0.0.1:8766")
     mcp.set_defaults(func=cmd_mcp)
@@ -1866,6 +1877,13 @@ def cmd_serve(args):
         raise
     except KeyboardInterrupt:
         return 0
+
+
+def cmd_hear(args):
+    """Aaria Desk: one spoken request -> its text on stdout (audio/hear.py)."""
+    from .audio import hear
+
+    return hear.run(args)
 
 
 def cmd_speech_model(args):

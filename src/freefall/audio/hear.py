@@ -1,0 +1,116 @@
+"""Aaria Desk: listen once, on this computer, and return the words.
+
+`freefall hear` records from the microphone until you stop talking (or a time
+limit), turns the speech into text with an on-device model by default, and
+prints only the text. The Windows launcher uses it so a task can be spoken
+instead of typed; the text then goes to the brain like a typed task.
+
+By default the audio never leaves the machine: the default engine is the
+on-device Whisper model (`whisper:small`, which understands Telugu, Hindi and
+English). A hosted speech service is used only when the user names one with
+--stt.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import AsyncIterator, Awaitable, Callable
+
+from .utterance import clean_transcript, heard_speech
+from .vad import EnergyVAD
+
+# Aaria Desk's default: on this computer, multilingual (te, hi, en and more).
+DEFAULT_STT = "whisper:small"
+# Languages Aaria Desk offers by name; any ISO 639-1 code also works.
+AARIA_LANGUAGES = {"te": "Telugu", "hi": "Hindi", "en": "English"}
+
+
+class NothingHeard(RuntimeError):
+    """No speech before the wait ran out, or only noise. The message is for the user."""
+
+
+async def record_utterance(
+    chunks: AsyncIterator[tuple[bytes, int]],
+    *,
+    wait_s: float = 8.0,
+    max_s: float = 15.0,
+    hangover_ms: int = 900,
+) -> tuple[bytes, int]:
+    """The first utterance from `chunks`: from when speech starts until about
+    `hangover_ms` of quiet, at most `max_s` long. Raises NothingHeard when no
+    speech starts within `wait_s`."""
+    vad: EnergyVAD | None = None
+    heard = 0.0
+    rate = 16000
+    started = False
+    async for pcm, rate in chunks:
+        if vad is None:
+            vad = EnergyVAD(rate=rate, hangover_ms=hangover_ms, max_utterance_s=max_s)
+        heard += len(pcm) / 2 / rate
+        for e in vad.feed(pcm, emit_speech=False):
+            if e.kind == "start":
+                started = True
+            elif e.kind == "end":
+                return e.pcm, rate
+        if not started and heard >= wait_s:
+            raise NothingHeard("I did not hear anything. Press Enter and speak.")
+    if vad is not None:
+        for e in vad.flush():
+            return e.pcm, rate
+    raise NothingHeard("I did not hear anything. Press Enter and speak.")
+
+
+async def hear_once(
+    chunks: AsyncIterator[tuple[bytes, int]],
+    transcribe: Callable[[bytes, int], Awaitable[str]],
+    *,
+    wait_s: float = 8.0,
+    max_s: float = 15.0,
+) -> str:
+    """Record one utterance and return its words (noise tags removed)."""
+    pcm, rate = await record_utterance(chunks, wait_s=wait_s, max_s=max_s)
+    if not heard_speech(pcm, rate):
+        raise NothingHeard("I did not hear anything. Press Enter and speak.")
+    text = clean_transcript(await transcribe(pcm, rate))
+    if not text:
+        raise NothingHeard("I heard sound but no words. Please try again.")
+    return text
+
+
+def run(args) -> int:
+    """`freefall hear`: print the words, or a short reason on stderr and exit 2."""
+    import sys
+
+    from ..config import load_config
+    from .local_speech import LocalSpeechError, is_local, problem
+    from .sources import mic_chunks
+    from .stt import make_stt, normalize_language
+
+    spec = args.stt or DEFAULT_STT
+    try:
+        language = normalize_language(args.language)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    if is_local(spec):
+        why = problem(spec)
+        if why:
+            print(why, file=sys.stderr)
+            return 3
+    cfg = load_config()
+    cfg.stt = spec
+    cfg.stt_language = language
+    stt = make_stt(spec, cfg)
+
+    async def main() -> str:
+        return await hear_once(mic_chunks(), stt.transcribe, wait_s=args.wait, max_s=args.max_seconds)
+
+    try:
+        print(asyncio.run(main()), flush=True)
+        return 0
+    except NothingHeard as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    except (LocalSpeechError, RuntimeError) as exc:
+        print(f"Could not listen: {exc}", file=sys.stderr)
+        return 2

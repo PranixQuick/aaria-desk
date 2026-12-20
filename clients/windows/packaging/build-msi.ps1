@@ -231,6 +231,10 @@ if ($LASTEXITCODE -ne 0) { throw "the bundled brain does not import" }
 # What mcp needs of the pruned pywin32 (Job Objects for stdio child processes).
 & $Python -I -B -c "import pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities; print('pywin32 ok')"
 if ($LASTEXITCODE -ne 0) { throw "pywin32 as pruned does not import" }
+# Aaria Desk: the microphone and the on-device speech engine load from the
+# bundled brain (freefall hear), so a broken one fails the build, not the user.
+& $Python -I -B -c "import sounddevice, onnxruntime, onnx_asr, numpy; print('voice ok', sounddevice.__version__, onnxruntime.__version__)"
+if ($LASTEXITCODE -ne 0) { throw "the microphone or on-device speech engine does not import" }
 # The launchers: freefall.cmd (the Start menu entry) starts the brain through
 # freefall-brain.cmd and asks for tasks; bin\freefall-brain.cmd runs that one
 # from PATH, which holds only bin\ (public #1105). cmd.exe runs them, so no
