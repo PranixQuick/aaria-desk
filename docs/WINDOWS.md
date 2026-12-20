@@ -137,3 +137,15 @@ nothing is pressed.
   accepted, never text.
 - Only you can ask for it, by typing or speaking; the AI model and other
   connected tools cannot.
+
+## Telugu replies read aloud (a voice on this laptop)
+
+Windows has no Telugu voice. To have Aaria read Telugu replies aloud, run once:
+
+    "C:\Program Files\Aaria Desk\brain\python\python.exe" -I -B -m freefall.cli voice install te
+
+It downloads, on request, the free Piper voice program (MIT; it includes
+eSpeak NG, GPL-3.0, as its own files) and the Telugu voice "padmavathi"
+(trained on AI4Bharat IndicVoices-R, CC-BY-4.0), about 85 MB, and checks
+every file. Replies are then spoken on this laptop; the text is never sent
+anywhere. Hindi uses the Microsoft Hindi voice from Windows Settings.

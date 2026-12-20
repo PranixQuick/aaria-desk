@@ -1591,6 +1591,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     speak.add_argument("--language", default="", help="te, hi or en (default en)")
     speak.set_defaults(func=cmd_speak)
+    voice = sub.add_parser(
+        "voice", help="Aaria Desk on Windows: a reply voice that runs on this laptop (Telugu), downloaded on request"
+    )
+    voice.add_argument("action", choices=["install", "status", "remove"])
+    voice.add_argument("language", nargs="?", default="te", choices=["te"])
+    voice.set_defaults(func=cmd_voice)
     mcp = sub.add_parser("mcp", help="expose local brain tools over stdio or HTTP")
     mcp.add_argument("--http", metavar="127.0.0.1:8766")
     mcp.set_defaults(func=cmd_mcp)
@@ -1890,6 +1896,12 @@ def cmd_hear(args):
     from .audio import hear
 
     return hear.run(args)
+
+
+def cmd_voice(args):
+    from .audio import voices
+
+    return voices.run_cli(args)
 
 
 def cmd_speak(args):

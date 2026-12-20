@@ -85,10 +85,32 @@ def windows_speaker(culture: str, text: str) -> int:
     return done.returncode
 
 
+def best_speaker(culture: str, text: str) -> int:
+    """A Windows voice for `culture`, else the on-laptop voice (voices.py) if
+    one is installed for that language; 3 when neither exists."""
+    code = windows_speaker(culture, text)
+    if code == 3:
+        from . import voices
+
+        if voices.ready(culture[:2]):
+            return voices.speak(culture[:2], text)
+    return code
+
+
 NO_VOICE = (
-    "(Aaria Desk: this laptop has no {name} voice to read replies aloud. Add one in Settings > Time & language > "
-    "Language & region > {name} > Language options > Text-to-speech.)"
+    "(Aaria Desk: this laptop has no {name} voice to read replies aloud.{fix} Or add a Windows voice in "
+    "Settings > Time & language > Speech.)"
 )
+
+
+def no_voice_note(culture: str) -> str:
+    from . import voices
+
+    code = culture[:2]
+    fix = f" Run: freefall voice install {code} (free, on this laptop)." if code in voices.VOICES else ""
+    return NO_VOICE.format(name=NAMES.get(code, culture), fix=fix) + "\n"
+
+
 NAMES = {"te": "Telugu", "hi": "Hindi", "en": "English"}
 
 
@@ -96,7 +118,7 @@ def relay(
     src: BinaryIO,
     dst: BinaryIO,
     language: str,
-    speaker: Callable[[str, str], int] = windows_speaker,
+    speaker: Callable[[str, str], int] = best_speaker,
 ) -> int:
     """Copy `src` to `dst` as it arrives; speak every say line. Returns 0."""
     culture = culture_for(language)
@@ -114,13 +136,13 @@ def relay(
             text = say_text(raw.decode("utf-8", "replace"))
             if text and speaker(culture, text) == 3 and not warned:
                 warned = True
-                note = NO_VOICE.format(name=NAMES.get(culture[:2], culture)) + "\n"
+                note = no_voice_note(culture)
                 dst.write(note.encode("utf-8"))
                 dst.flush()
     text = say_text(pending.decode("utf-8", "replace"))
     if text and speaker(culture, text) == 3 and not warned:
         # The last line had no newline (e.g. a PowerShell pipe): still say why it was silent.
-        note = NO_VOICE.format(name=NAMES.get(culture[:2], culture)) + "\n"
+        note = no_voice_note(culture)
         dst.write(note.encode("utf-8"))
         dst.flush()
     return 0
