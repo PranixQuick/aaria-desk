@@ -105,3 +105,13 @@ files, the Start menu entry and the PATH entry.
   is never sent. Add your own words with the `AARIA_NEVER_LOOK` setting,
   comma separated (for example `Tally, salary sheet`).
 - Voice is turned into text on the laptop by default (above).
+
+## Pranix tools: PRs and sites
+
+Ask by voice or typing, in English, Telugu or Hindi:
+
+- **"Which PRs are ready?"** / "మెర్జ్ కి రెడీ ఉన్న పీఆర్లు ఏవి" / "कौन से पीआर तैयार हैं": reads every open pull request in the Pranix repositories, which ones are all green (every check and Vercel passed, no conflicts) and why the others are not.
+- **"Is InsureUPI up?"** / "InsureUPI పని చేస్తోందా": loads the live site and says if it answered.
+- **"Merge the EdProSys PR"** / "merge PR 670" / "EdProSys PR మెర్జ్ చెయ్యి": Aaria checks that it is all green, reads its number and title back, and waits 30 seconds for **"yes, merge it"** ("అవును, మెర్జ్ చెయ్యి", "हाँ, मर्ज करो"). A bare "yes" does not count. It merges only the exact version it checked; if anything was pushed since, GitHub refuses and nothing changes.
+
+Merging and private repositories need a GitHub key in the setting `AARIA_GITHUB_TOKEN` on this laptop (a fine-grained token with Pull requests: read and write, and Contents: read and write, for the Pranix repositories only). It is never stored in Aaria Desk.
