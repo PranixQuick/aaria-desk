@@ -119,8 +119,13 @@ async def _powershell(script: str) -> str | None:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
         )
-        out, _ = await asyncio.wait_for(proc.communicate(), 15)
-    except (OSError, asyncio.TimeoutError):
+    except OSError:
+        return None
+    try:
+        async with asyncio.timeout(15):
+            out, _ = await proc.communicate()
+    except TimeoutError:
+        proc.kill()
         return None
     return out.decode("utf-8", "replace").strip() if proc.returncode == 0 else None
 
