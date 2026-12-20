@@ -138,7 +138,10 @@ def _norm(name: str) -> str:
 BRAIN_EXTRAS = ("local-stt",)
 # What each shipped extra must import in the staged brain (smoke): a broken
 # speech engine then fails the build instead of the first on-device request.
-EXTRA_IMPORTS = {"local-stt": ("onnxruntime", "onnx_asr", "numpy")}
+EXTRA_IMPORTS = {"local-stt": ("onnxruntime", "onnx_asr", "numpy"), "voice": ("sounddevice",)}
+# Aaria Desk: the Windows MSI's brain also hears (microphone) and transcribes
+# on this computer, so voice stays on the laptop.
+WINDOWS_EXTRAS = ("voice", "local-stt")
 
 
 _OPS = {
@@ -244,7 +247,7 @@ def check_lock(lock: dict[str, tuple[str, list[str]]], pins: dict[str, str], nam
 # the extras it ships, and the Python minor version it installs into.
 TARGETS = {
     "macos": (LOCK, "aarch64-apple-darwin", "darwin", BRAIN_EXTRAS, PY_MINOR),
-    "windows": (WINDOWS_LOCK, "x86_64-pc-windows-msvc", "win32", (), WINDOWS_PY_MINOR),
+    "windows": (WINDOWS_LOCK, "x86_64-pc-windows-msvc", "win32", WINDOWS_EXTRAS, WINDOWS_PY_MINOR),
 }
 
 

@@ -97,12 +97,21 @@ exit /b 1
 :ready
 echo Aaria Desk is ready. Esc twice stops a task.
 echo The brain keeps running in its own window; close that window to stop it.
+echo Type a task, or press Enter on an empty line and speak (Telugu, Hindi or
+echo English). Your voice is turned into text on this laptop; it is not sent.
 echo.
+rem UTF-8, so a spoken Telugu or Hindi request reaches the client intact.
+chcp 65001 >nul
+set "PYTHONIOENCODING=utf-8"
+set "HEARD=%TEMP%\aaria-desk-heard.txt"
+set "PY=%HERE%brain\python\python.exe"
 
 :ask
 set "TASK="
 set /p "TASK=What should Aaria Desk do? "
-if not defined TASK goto ask
+if not defined TASK goto speak
+
+:run_task
 rem Delayed expansion keeps & | < > ^ in the task as text; quotes are dropped
 rem so the task stays one argument.
 setlocal EnableDelayedExpansion
@@ -111,3 +120,32 @@ set "TASK=!TASK:"=!"
 endlocal
 echo.
 goto ask
+
+:speak
+rem AARIA_LANGUAGE: te, hi or en (empty: detect). The model runs on this laptop.
+echo Listening... speak now.
+"%PY%" -I -B -m freefall.cli hear --language "%AARIA_LANGUAGE%" > "%HEARD%"
+set "CODE=%ERRORLEVEL%"
+if "%CODE%"=="3" goto need_model
+if not "%CODE%"=="0" (
+  echo.
+  goto ask
+)
+set "TASK="
+set /p TASK=<"%HEARD%"
+del "%HEARD%" >nul 2>&1
+if not defined TASK goto ask
+setlocal EnableDelayedExpansion
+echo You said: !TASK!
+endlocal
+goto run_task
+
+:need_model
+echo Speaking needs the on-device speech model (about 250 MB, downloaded once,
+echo checked against its fingerprint). After that your voice never leaves
+echo this laptop.
+set "OK="
+set /p "OK=Download it now? (Y/N) "
+if /i not "%OK%"=="Y" goto ask
+"%PY%" -I -B -m freefall.cli speech-model install whisper:small
+goto speak
