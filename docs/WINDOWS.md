@@ -115,3 +115,25 @@ Ask by voice or typing, in English, Telugu or Hindi:
 - **"Merge the EdProSys PR"** / "merge PR 670" / "EdProSys PR మెర్జ్ చెయ్యి": Aaria checks that it is all green, reads its number and title back, and waits 30 seconds for **"yes, merge it"** ("అవును, మెర్జ్ చెయ్యి", "हाँ, मर्ज करो"). A bare "yes" does not count. It merges only the exact version it checked; if anything was pushed since, GitHub refuses and nothing changes.
 
 Merging and private repositories need a GitHub key in the setting `AARIA_GITHUB_TOKEN` on this laptop (a fine-grained token with Pull requests: read and write, and Contents: read and write, for the Pranix repositories only). It is never stored in Aaria Desk.
+
+## Password autofill on your spoken yes
+
+On a sign-in page, say **"fill my password"** ("పాస్‌వర్డ్ ఫిల్ చెయ్యి",
+"पासवर्ड भरो"). Aaria checks that a sign-in page is in front, asks you to
+click into the email or username box, and waits 30 seconds for
+**"yes, fill it"** ("అవును, ఫిల్ చెయ్యి", "हाँ, भरो"). A bare "yes" never
+counts; "cancel" stops it.
+
+Aaria then presses the keys that make your browser's own password manager
+pick your saved sign-in (`{DOWN}{ENTER}` by default). Aaria never sees, hears,
+stores or types the password, and the screen stays hidden from it on sign-in
+pages (never-look). If another window comes in front before your yes,
+nothing is pressed.
+
+- Banking and payment pages are never filled: card numbers, bank details,
+  UPI PINs and payments stay with you.
+- Using Bitwarden or another password manager? Set `AARIA_AUTOFILL_KEYS` to
+  its autofill shortcut, for example `^+l` (Ctrl+Shift+L). Only key codes are
+  accepted, never text.
+- Only you can ask for it, by typing or speaking; the AI model and other
+  connected tools cannot.

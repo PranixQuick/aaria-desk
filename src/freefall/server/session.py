@@ -15,7 +15,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from .. import draw, instant, pranix_tools
+from .. import autofill, draw, instant, pranix_tools
 from ..app_notes import AppNotes
 from ..audio import local_speech
 from ..audio.local_speech import LocalSpeechError, is_local
@@ -377,6 +377,9 @@ class Session:
         self.routines = {}  # supplied by this client only, never read from another session
         # Aaria Desk Pranix tools (pranix_tools.py): PR status, site checks, merge on spoken approval.
         self.pranix = pranix_tools.Tools()
+        # Aaria Desk password autofill (autofill.py): on a sign-in page, the
+        # password manager fills it on the spoken "yes, fill it".
+        self.autofill = autofill.Filler()
         self.displays = {}  # display id -> session.create display info (origin, size in points)
         self.last_scroll = None  # (brain clock, dx, dy) of the last scroll that ran: "again"
         self.request_pointer = None  # {x, y} global points sent with the current request
@@ -1108,6 +1111,9 @@ class Session:
         # always planned by the model.
         # Aaria Desk: Pranix questions and merges are answered here, without a model.
         if user and routine is None and key is None and provider is None:
+            fill = autofill.match(text, pending=self.autofill.waiting())
+            if fill is not None:
+                return self.start_pranix(text, fill, answer=self.answer_autofill)
             ask = pranix_tools.match(text, pending=self.pranix.waiting())
             if ask is not None:
                 return self.start_pranix(text, ask)
@@ -1320,21 +1326,25 @@ class Session:
         "guide_mode": "Guide mode never acts; switch to Background or Drive to run it",
     }
 
-    def start_pranix(self, text, ask):
-        """Answer a Pranix tools request (pranix_tools.py) as a task of its own:
-        the answer is said; a merge waits for the spoken approval."""
+    def answer_autofill(self, kind):
+        return self.autofill.answer(kind, self.frames_held[0] if self.frames_held else None)
+
+    def start_pranix(self, text, ask, answer=None):
+        """Answer a Pranix tools request (pranix_tools.py, autofill.py) as a
+        task of its own: the answer is said; a merge or a password fill waits
+        for the spoken approval."""
         t = self.tasks.add(text, activate=True)
         self.user_tasks.add(t.id)
         self.stopped.discard(t.id)
         self.asked.discard(t.id)
         self.current = t.id
-        self.job = asyncio.create_task(self.run_pranix(t, ask))
+        self.job = asyncio.create_task(self.run_pranix(t, ask, answer or self.pranix.answer))
         return self.describe(t)
 
-    async def run_pranix(self, t, ask):
+    async def run_pranix(self, t, ask, answer_with):
         try:
             await self.publish_tasks()
-            answer = await self.pranix.answer(ask)
+            answer = await answer_with(ask)
             self.tasks.note("pranix: " + answer[:200], t.id)
             await self.emit("say", text=answer)
         except asyncio.CancelledError:
