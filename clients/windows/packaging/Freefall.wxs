@@ -54,6 +54,12 @@
                   Description="Aaria Desk, a Pranix AI Labs product: start it and give it tasks"
                   Target="[INSTALLFOLDER]freefall.cmd"
                   WorkingDirectory="INSTALLFOLDER" />
+        <Shortcut Id="AariaWakeStart"
+                  Name="Aaria Desk (Hey Aaria)"
+                  Description="Aaria Desk hands-free: say Hey Aaria, then your task"
+                  Target="[INSTALLFOLDER]freefall.cmd"
+                  Arguments="wake"
+                  WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue Root="HKCU" Key="Software\Pranix AI Labs\Aaria Desk" Name="StartMenuEntry" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>

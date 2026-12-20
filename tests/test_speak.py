@@ -81,7 +81,7 @@ def test_the_text_goes_to_powershell_on_stdin_never_on_the_command_line(monkeypa
     assert seen["argv"][0] == "powershell.exe" and "-NoProfile" in seen["argv"]
 
 
-def test_the_launcher_reads_replies_aloud_only_when_asked():
+def test_the_launcher_reads_replies_aloud_unless_switched_off():
     from pathlib import Path
 
     start = (Path(__file__).parents[1] / "clients/windows/packaging/freefall.cmd").read_text(encoding="ascii")
