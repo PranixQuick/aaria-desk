@@ -242,8 +242,19 @@ def _language_hint(language: str) -> str:
     return LANGUAGE_PROMPT.format(name=language_name(language))
 
 
+# Aaria Desk Guide mode for Pranix products (AD-7): who is usually asking,
+# and how to teach them. Facts only about where the products live; the steps
+# come from what is on the screen, never from memory.
+PRANIX_GUIDE_NOTE = """
+Aaria Desk, a Pranix AI Labs product. People often ask for help with Pranix products:
+- EdProSys (edprosys.com): school management for Indian schools. Usually a school office clerk, a principal or a teacher: fees, attendance, admissions, timetables, report cards, messages to parents.
+- QuickScanZ (quickscanz.com): bills, warranties and price comparison. Usually a shop owner or a family keeping invoices: scan or upload a bill, find a product, check its warranty, compare products.
+Teach them one step at a time in plain words, in the language they used (Telugu, Hindi or English; keep button and menu names exactly as they appear on screen). Point at the exact control for each step and wait for them to do it. Never guess where something is: if it is not on the screen, say where to look and ask them to open it. Never ask for or point the user to type passwords, OTPs, card or bank numbers on their behalf; tell them to type those themselves.
+"""
+
+
 def _guide_prompt(platform: str, draw: bool = True) -> str:
-    prompt = GUIDE_PROMPT if draw else GUIDE_PROMPT_V1
+    prompt = (GUIDE_PROMPT if draw else GUIDE_PROMPT_V1) + PRANIX_GUIDE_NOTE
     if platform == "macos":
         return prompt
     return prompt.replace("things on their Mac", f"things on their {PLATFORM_NAMES[platform]} computer")

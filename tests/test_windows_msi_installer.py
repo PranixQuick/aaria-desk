@@ -223,8 +223,10 @@ def test_the_launcher_starts_the_brain_once_and_runs_tasks_in_dry_run():
     assert 'start "Aaria Desk brain" /min "%HERE%freefall-brain.cmd" --only-named-hosted' in body
     # A typed task stays text: delayed expansion, quotes dropped, one argument.
     assert "setlocal EnableDelayedExpansion" in body and 'set "TASK=!TASK:"=!"' in body
-    assert '"!CLIENT!" --text "!TASK!"' in body
-    assert "--mode" not in body, "the Start menu entry runs in the client's default mode, dry-run"
+    assert '"!CLIENT!" !AARIA_MODE_ARG! --text "!TASK!"' in body
+    # Default mode is the client's own, dry-run; Guide only when AARIA_MODE=guide asks.
+    assert 'set "AARIA_MODE_ARG="\nif /i "%AARIA_MODE%"=="guide" set "AARIA_MODE_ARG=--mode guide"' in body
+    assert body.count("--mode") == 1, "no other mode, and never drive, from the Start menu entry"
 
 
 _FAKE_CLIENT = r"""@echo off

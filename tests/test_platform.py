@@ -38,7 +38,9 @@ def test_pc_prompts_use_ctrl_shortcuts(platform):
 def test_macos_prompt_and_the_fallback_to_the_brains_own_os(monkeypatch):
     mac = system_prompt(platform="macos")
     assert "operates a macOS computer" in mac and "cmd+l" in mac
-    assert system_prompt(guide=True, platform="macos") == GUIDE_PROMPT
+    from freefall.brain.prompt import PRANIX_GUIDE_NOTE
+
+    assert system_prompt(guide=True, platform="macos") == GUIDE_PROMPT + PRANIX_GUIDE_NOTE
     with pytest.raises(ValueError):
         system_prompt(platform="amiga")
     # No platform named (older clients): the brain's own OS, as before.

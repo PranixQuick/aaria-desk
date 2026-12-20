@@ -106,6 +106,9 @@ set "PYTHONIOENCODING=utf-8"
 set "HEARD=%TEMP%\aaria-desk-heard.txt"
 set "PY=%HERE%brain\python\python.exe"
 set "SPOKEN=%TEMP%\aaria-desk-reply.txt"
+rem AARIA_MODE=guide: Aaria explains and points, and never clicks or types.
+set "AARIA_MODE_ARG="
+if /i "%AARIA_MODE%"=="guide" set "AARIA_MODE_ARG=--mode guide"
 rem AARIA_SPEAK=on: replies are read aloud with a Windows voice (te, hi or en).
 rem AARIA_WAKE=on: hands-free. Say "Hey Aaria", then the task (on this laptop).
 if /i "%AARIA_WAKE%"=="on" goto wake
@@ -123,11 +126,11 @@ set "TASK=!TASK:"=!"
 if /i "!AARIA_SPEAK!"=="on" (
   rem Replies read aloud: the client's output goes to a file, then
   rem freefall speak shows it and reads each say line with a Windows voice.
-  "!CLIENT!" --text "!TASK!" > "!SPOKEN!"
+  "!CLIENT!" !AARIA_MODE_ARG! --text "!TASK!" > "!SPOKEN!"
   "!PY!" -I -B -m freefall.cli speak --language "!AARIA_LANGUAGE!" < "!SPOKEN!"
   del "!SPOKEN!" >nul 2>&1
 ) else (
-  "!CLIENT!" --text "!TASK!"
+  "!CLIENT!" !AARIA_MODE_ARG! --text "!TASK!"
 )
 endlocal
 echo.
@@ -169,11 +172,11 @@ set "TASK=!TASK:"=!"
 if /i "!AARIA_SPEAK!"=="on" (
   rem Replies read aloud: the client's output goes to a file, then
   rem freefall speak shows it and reads each say line with a Windows voice.
-  "!CLIENT!" --text "!TASK!" > "!SPOKEN!"
+  "!CLIENT!" !AARIA_MODE_ARG! --text "!TASK!" > "!SPOKEN!"
   "!PY!" -I -B -m freefall.cli speak --language "!AARIA_LANGUAGE!" < "!SPOKEN!"
   del "!SPOKEN!" >nul 2>&1
 ) else (
-  "!CLIENT!" --text "!TASK!"
+  "!CLIENT!" !AARIA_MODE_ARG! --text "!TASK!"
 )
 endlocal
 echo.

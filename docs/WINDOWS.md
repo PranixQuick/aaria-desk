@@ -79,6 +79,14 @@ Nothing is sent anywhere and no key is needed. If the laptop has no voice for
 that language, it says so once in text; add one in Settings > Time & language
 > Language & region > the language > Language options > Text-to-speech.
 
+## Guide mode: Aaria shows, you click
+
+Set `AARIA_MODE` to `guide` and Aaria Desk only explains and points: it never
+clicks or types. Ask "how do I collect a fee in EdProSys?" or "QuickScanZ lo
+warranty ela chudali?" and it teaches one step at a time in your language,
+pointing at each button on the screen, while you do the clicking. It never
+asks for passwords, OTPs or card numbers; you type those yourself.
+
 ## Remove
 
 **Settings → Apps → Installed apps → Aaria Desk → Uninstall.** This removes the
