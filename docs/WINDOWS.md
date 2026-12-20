@@ -71,6 +71,14 @@ your task by voice. It is off unless you turn it on.
   false wake every three hours.
 - Close the Aaria Desk window to stop listening.
 
+## Replies read aloud
+
+Set `AARIA_SPEAK` to `on` and Aaria Desk reads its replies aloud with a voice
+Windows already has, in your `AARIA_LANGUAGE` (Telugu, Hindi or English).
+Nothing is sent anywhere and no key is needed. If the laptop has no voice for
+that language, it says so once in text; add one in Settings > Time & language
+> Language & region > the language > Language options > Text-to-speech.
+
 ## Remove
 
 **Settings → Apps → Installed apps → Aaria Desk → Uninstall.** This removes the
