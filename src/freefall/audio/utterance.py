@@ -43,6 +43,21 @@ def clean_transcript(text: str) -> str:
     return " ".join(words.split())
 
 
+# A speech-to-text model fed music, a speaker's echo or noise can loop on one
+# syllable ("లిలిలిలి..."): one short unit repeated 8+ times, covering at
+# least half the text.
+_RUNAWAY = re.compile(r"(.{1,6}?)\1{7,}", re.S)
+
+
+def looks_runaway(text: str) -> bool:
+    """True when the transcript is a model loop, not words someone said."""
+    s = "".join((text or "").split())
+    if len(s) < 16:
+        return False
+    covered = sum(len(m.group(0)) for m in _RUNAWAY.finditer(s))
+    return covered * 2 >= len(s)
+
+
 def _norm(text: str) -> str:
     """Lower case, no punctuation except ' and -, no combining marks (Arabic
     short vowels, decomposed accents), single spaces."""

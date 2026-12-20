@@ -44,6 +44,14 @@ def test_no_voice_for_the_language_is_said_once_in_text():
     assert out.decode().count("no Telugu voice") == 1
 
 
+def test_no_voice_is_said_for_a_last_line_without_newline_too():
+    # A PowerShell pipe ("say: ..." | freefall speak) sends one line with no newline.
+    out, _ = relay("say: నమస్కారం".encode(), "te", code=3)
+    assert out.decode().count("no Telugu voice") == 1
+    out, _ = relay(b"say: one\nsay: two", "te", code=3)
+    assert out.decode().count("no Telugu voice") == 1
+
+
 def test_only_say_lines_are_spoken_and_long_ones_are_cut():
     assert speak.say_text("c3 ok=false say: not this") is None
     assert speak.say_text("log: say: nor this") is None

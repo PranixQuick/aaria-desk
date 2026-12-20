@@ -118,8 +118,11 @@ def relay(
                 dst.write(note.encode("utf-8"))
                 dst.flush()
     text = say_text(pending.decode("utf-8", "replace"))
-    if text:
-        speaker(culture, text)
+    if text and speaker(culture, text) == 3 and not warned:
+        # The last line had no newline (e.g. a PowerShell pipe): still say why it was silent.
+        note = NO_VOICE.format(name=NAMES.get(culture[:2], culture)) + "\n"
+        dst.write(note.encode("utf-8"))
+        dst.flush()
     return 0
 
 
