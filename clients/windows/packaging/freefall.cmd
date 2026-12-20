@@ -105,6 +105,8 @@ chcp 65001 >nul
 set "PYTHONIOENCODING=utf-8"
 set "HEARD=%TEMP%\aaria-desk-heard.txt"
 set "PY=%HERE%brain\python\python.exe"
+set "SPOKEN=%TEMP%\aaria-desk-reply.txt"
+rem AARIA_SPEAK=on: replies are read aloud with a Windows voice (te, hi or en).
 rem AARIA_WAKE=on: hands-free. Say "Hey Aaria", then the task (on this laptop).
 if /i "%AARIA_WAKE%"=="on" goto wake
 
@@ -118,7 +120,15 @@ rem Delayed expansion keeps & | < > ^ in the task as text; quotes are dropped
 rem so the task stays one argument.
 setlocal EnableDelayedExpansion
 set "TASK=!TASK:"=!"
-"!CLIENT!" --text "!TASK!"
+if /i "!AARIA_SPEAK!"=="on" (
+  rem Replies read aloud: the client's output goes to a file, then
+  rem freefall speak shows it and reads each say line with a Windows voice.
+  "!CLIENT!" --text "!TASK!" > "!SPOKEN!"
+  "!PY!" -I -B -m freefall.cli speak --language "!AARIA_LANGUAGE!" < "!SPOKEN!"
+  del "!SPOKEN!" >nul 2>&1
+) else (
+  "!CLIENT!" --text "!TASK!"
+)
 endlocal
 echo.
 goto ask
@@ -156,7 +166,15 @@ if not defined TASK goto wake
 setlocal EnableDelayedExpansion
 echo You said: !TASK!
 set "TASK=!TASK:"=!"
-"!CLIENT!" --text "!TASK!"
+if /i "!AARIA_SPEAK!"=="on" (
+  rem Replies read aloud: the client's output goes to a file, then
+  rem freefall speak shows it and reads each say line with a Windows voice.
+  "!CLIENT!" --text "!TASK!" > "!SPOKEN!"
+  "!PY!" -I -B -m freefall.cli speak --language "!AARIA_LANGUAGE!" < "!SPOKEN!"
+  del "!SPOKEN!" >nul 2>&1
+) else (
+  "!CLIENT!" --text "!TASK!"
+)
 endlocal
 echo.
 goto wake

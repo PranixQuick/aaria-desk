@@ -1586,6 +1586,11 @@ def build_parser() -> argparse.ArgumentParser:
     hear.add_argument("--max-seconds", type=float, default=15.0, help="the longest request it records")
     hear.add_argument("--wake", action="store_true", help='wait for "Hey Aaria" first (on this computer)')
     hear.set_defaults(func=cmd_hear)
+    speak = sub.add_parser(
+        "speak", help="Aaria Desk on Windows: pass the client's output through and read its replies aloud"
+    )
+    speak.add_argument("--language", default="", help="te, hi or en (default en)")
+    speak.set_defaults(func=cmd_speak)
     mcp = sub.add_parser("mcp", help="expose local brain tools over stdio or HTTP")
     mcp.add_argument("--http", metavar="127.0.0.1:8766")
     mcp.set_defaults(func=cmd_mcp)
@@ -1885,6 +1890,13 @@ def cmd_hear(args):
     from .audio import hear
 
     return hear.run(args)
+
+
+def cmd_speak(args):
+    """Aaria Desk: read `say:` lines aloud with a Windows voice (audio/speak.py)."""
+    from .audio import speak
+
+    return speak.run(args)
 
 
 def cmd_speech_model(args):
