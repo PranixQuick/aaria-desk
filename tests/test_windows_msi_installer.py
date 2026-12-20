@@ -53,9 +53,12 @@ def test_a_start_menu_entry_runs_the_launcher():
     menu = [d for d in pkg.findall(f"{W}StandardDirectory") if d.get("Id") == "ProgramMenuFolder"]
     assert len(menu) == 1
     (comp,) = menu[0].findall(f"{W}Component")
-    (link,) = comp.findall(f"{W}Shortcut")
+    link, wake = comp.findall(f"{W}Shortcut")
     assert link.get("Name") == "Aaria Desk" and link.get("Target") == "[INSTALLFOLDER]freefall.cmd"
-    assert link.get("WorkingDirectory") == "INSTALLFOLDER"
+    assert link.get("WorkingDirectory") == "INSTALLFOLDER" and not link.get("Arguments")
+    # Hands-free "Hey Aaria": the same launcher with one argument.
+    assert wake.get("Name") == "Aaria Desk (Hey Aaria)" and wake.get("Target") == "[INSTALLFOLDER]freefall.cmd"
+    assert wake.get("Arguments") == "wake" and wake.get("WorkingDirectory") == "INSTALLFOLDER"
     key = comp.find(f"{W}RegistryValue")
     assert key.get("KeyPath") == "yes" and key.get("Root") == "HKCU"  # ICE43
     feature = pkg.find(f"{W}Feature")
@@ -367,3 +370,10 @@ def test_the_lock_tool_reads_and_writes_utf8():
     assert len(calls) >= 8
     for call in calls:
         assert 'encoding="utf-8"' in call, call
+
+
+def test_the_launcher_reads_replies_aloud_by_default_and_wake_turns_on_hands_free():
+    cmd = (ROOT / "clients/windows/packaging/freefall.cmd").read_text(encoding="utf-8")
+    assert 'if /i "%~1"=="wake" set "AARIA_WAKE=on"' in cmd
+    assert 'if /i not "%AARIA_SPEAK%"=="off" set "AARIA_SPEAK=on"' in cmd
+    assert "Aaria Desk (Hey Aaria)" in cmd

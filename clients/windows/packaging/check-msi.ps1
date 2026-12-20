@@ -110,6 +110,11 @@ $Link = (New-Object -ComObject WScript.Shell).CreateShortcut($Shortcut)
 $Want = Join-Path $InstallDir "freefall.cmd"
 if ($Link.TargetPath -ne $Want) { throw "the Start menu entry points at '$($Link.TargetPath)', expected '$Want'" }
 Write-Host "Start menu: Aaria Desk -> $($Link.TargetPath)"
+$WakeShortcut = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\Aaria Desk (Hey Aaria).lnk"
+if (-not (Test-Path -LiteralPath $WakeShortcut)) { throw "no Start menu entry at $WakeShortcut" }
+$Wake = (New-Object -ComObject WScript.Shell).CreateShortcut($WakeShortcut)
+if ($Wake.TargetPath -ne $Want -or $Wake.Arguments -ne "wake") { throw "the Hey Aaria entry runs '$($Wake.TargetPath) $($Wake.Arguments)'" }
+Write-Host "Start menu: Aaria Desk (Hey Aaria) -> $($Wake.TargetPath) $($Wake.Arguments)"
 
 $Python = Join-Path $InstallDir "brain\python\python.exe"
 & $Python -I -B -c "import freefall.cli, pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities; print('installed brain imports')"

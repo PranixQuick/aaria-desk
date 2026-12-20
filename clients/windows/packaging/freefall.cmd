@@ -7,6 +7,11 @@ rem freefall-brain.cmd (python.exe -I -B).
 setlocal EnableExtensions DisableDelayedExpansion
 title Aaria Desk
 set "HERE=%~dp0"
+rem "freefall.cmd wake" (the "Aaria Desk (Hey Aaria)" Start menu entry): hands-free.
+if /i "%~1"=="wake" set "AARIA_WAKE=on"
+rem Replies are read aloud unless AARIA_SPEAK=off (a laptop with no voice for
+rem the language says so once, in text).
+if /i not "%AARIA_SPEAK%"=="off" set "AARIA_SPEAK=on"
 set "CLIENT=%HERE%bin\freefall-windows.exe"
 
 echo Aaria Desk, a Pranix AI Labs product (built on Freefall, MIT).
@@ -97,8 +102,10 @@ exit /b 1
 :ready
 echo Aaria Desk is ready. Esc twice stops a task.
 echo The brain keeps running in its own window; close that window to stop it.
-echo Type a task, or press Enter on an empty line and speak (Telugu, Hindi or
-echo English). Your voice is turned into text on this laptop; it is not sent.
+echo Type a task and press Enter, or press Enter on an empty line and speak
+echo (Telugu, Hindi or English). Your voice is turned into text on this laptop;
+echo it is not sent. For hands-free "Hey Aaria", open "Aaria Desk (Hey Aaria)"
+echo from the Start menu.
 echo.
 rem UTF-8, so a spoken Telugu or Hindi request reaches the client intact.
 chcp 65001 >nul
@@ -109,7 +116,7 @@ set "SPOKEN=%TEMP%\aaria-desk-reply.txt"
 rem AARIA_MODE=guide: Aaria explains and points, and never clicks or types.
 set "AARIA_MODE_ARG="
 if /i "%AARIA_MODE%"=="guide" set "AARIA_MODE_ARG=--mode guide"
-rem AARIA_SPEAK=on: replies are read aloud with a Windows voice (te, hi or en).
+rem AARIA_SPEAK (on unless "off"): replies are read aloud with a Windows voice (te, hi or en).
 rem AARIA_WAKE=on: hands-free. Say "Hey Aaria", then the task (on this laptop).
 if /i "%AARIA_WAKE%"=="on" goto wake
 
