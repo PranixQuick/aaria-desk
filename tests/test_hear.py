@@ -169,3 +169,24 @@ def test_a_microphone_that_stops_mid_utterance_gives_up(monkeypatch):
 
     with pytest.raises(hear.NothingHeard):
         asyncio.run(hear.record_utterance(then_stall(), wait_s=5))
+
+
+def test_a_model_loop_is_not_taken_as_words():
+    """Speaker echo or music can make the model loop on one syllable."""
+    from freefall.audio.utterance import looks_runaway
+
+    assert looks_runaway("మరి" + "లి" * 60)
+    assert looks_runaway("the the the the the the the the the the")
+    assert not looks_runaway("which PRs are ready")
+    assert not looks_runaway("మెర్జ్ కి రెడీ ఉన్న పీఆర్లు ఏవి")
+    assert not looks_runaway("हाँ, मर्ज करो")
+    assert not looks_runaway("aaaa")
+
+
+def test_hear_once_rejects_a_model_loop(monkeypatch):
+    async def transcribe(pcm, rate):
+        return "మరి" + "లి" * 80
+
+    with pytest.raises(hear.NothingHeard) as e:
+        run(hear.hear_once(chunks_of(quiet(0.3) + tone(1.0) + quiet(1.2)), transcribe))
+    assert "no words" in str(e.value)

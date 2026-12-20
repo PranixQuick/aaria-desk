@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 from typing import AsyncIterator, Awaitable, Callable
 
-from .utterance import clean_transcript, heard_speech
+from .utterance import clean_transcript, heard_speech, looks_runaway
 from .vad import EnergyVAD
 
 # Aaria Desk's default: on this computer, multilingual (te, hi, en and more).
@@ -97,7 +97,7 @@ async def hear_once(
     if not heard_speech(pcm, rate):
         raise NothingHeard("I did not hear anything. Press Enter and speak.")
     text = clean_transcript(await transcribe(pcm, rate))
-    if not text:
+    if not text or looks_runaway(text):
         raise NothingHeard("I heard sound but no words. Please try again.")
     return text
 
