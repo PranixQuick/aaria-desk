@@ -29,6 +29,31 @@ class NothingHeard(RuntimeError):
     """No speech before the wait ran out, or only noise. The message is for the user."""
 
 
+GAP_S = 3.0  # longest pause between microphone chunks before giving up
+MIC_SILENT = (
+    "Your microphone sent no sound. Check Windows Settings > Privacy & security > "
+    "Microphone (let desktop apps use it), then try again."
+)
+
+
+async def _flowing(chunks: AsyncIterator[tuple[bytes, int]], wait_s: float) -> AsyncIterator[tuple[bytes, int]]:
+    """`chunks`, but give up when the microphone delivers nothing at all: the
+    first chunk must come within `wait_s` + GAP_S seconds and each later one
+    within GAP_S seconds. Without this a blocked or missing microphone waits forever."""
+    it = chunks.__aiter__()
+    limit = max(wait_s, 0.0) + GAP_S
+    while True:
+        try:
+            async with asyncio.timeout(limit):
+                item = await it.__anext__()
+        except StopAsyncIteration:
+            return
+        except TimeoutError:
+            raise NothingHeard(MIC_SILENT) from None
+        limit = GAP_S
+        yield item
+
+
 async def record_utterance(
     chunks: AsyncIterator[tuple[bytes, int]],
     *,
@@ -43,7 +68,7 @@ async def record_utterance(
     heard = 0.0
     rate = 16000
     started = False
-    async for pcm, rate in chunks:
+    async for pcm, rate in _flowing(chunks, wait_s):
         if vad is None:
             vad = EnergyVAD(rate=rate, hangover_ms=hangover_ms, max_utterance_s=max_s)
         heard += len(pcm) / 2 / rate

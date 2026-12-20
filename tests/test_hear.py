@@ -144,3 +144,28 @@ def test_hands_free_mode_is_off_unless_asked_and_loops_on_hey_aaria():
     # no wake word available (exit 4): back to typing; anything else: listen again
     assert 'if "%CODE%"=="4" goto ask' in wake and 'if not "%CODE%"=="0" goto wake' in wake
     assert '"!CLIENT!" !AARIA_MODE_ARG! --text "!TASK!"' in wake
+
+
+def test_a_silent_microphone_does_not_wait_forever(monkeypatch):
+    """A blocked or missing microphone sends no chunks at all: give up and say why."""
+    monkeypatch.setattr(hear, "GAP_S", 0.05)
+
+    async def never():
+        await asyncio.sleep(3600)
+        yield b"", 16000
+
+    with pytest.raises(hear.NothingHeard) as e:
+        asyncio.run(hear.record_utterance(never(), wait_s=0.05))
+    assert "microphone sent no sound" in str(e.value)
+
+
+def test_a_microphone_that_stops_mid_utterance_gives_up(monkeypatch):
+    monkeypatch.setattr(hear, "GAP_S", 0.05)
+
+    async def then_stall():
+        yield b"\x00\x00" * 320, 16000
+        await asyncio.sleep(3600)
+        yield b"", 16000
+
+    with pytest.raises(hear.NothingHeard):
+        asyncio.run(hear.record_utterance(then_stall(), wait_s=5))
