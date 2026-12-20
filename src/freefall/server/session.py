@@ -15,7 +15,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from .. import draw, instant
+from .. import draw, instant, pranix_tools
 from ..app_notes import AppNotes
 from ..audio import local_speech
 from ..audio.local_speech import LocalSpeechError, is_local
@@ -375,6 +375,8 @@ class Session:
         self.memory = ""
         self.user_tasks = set()  # task ids the user started in the app (origin "user")
         self.routines = {}  # supplied by this client only, never read from another session
+        # Aaria Desk Pranix tools (pranix_tools.py): PR status, site checks, merge on spoken approval.
+        self.pranix = pranix_tools.Tools()
         self.displays = {}  # display id -> session.create display info (origin, size in points)
         self.last_scroll = None  # (brain clock, dx, dy) of the last scroll that ran: "again"
         self.request_pointer = None  # {x, y} global points sent with the current request
@@ -1104,6 +1106,11 @@ class Session:
         # Instant commands ("scroll down", "next tab", ...) run without a model.
         # A task re-activated from the list or sent to a named provider is
         # always planned by the model.
+        # Aaria Desk: Pranix questions and merges are answered here, without a model.
+        if user and routine is None and key is None and provider is None:
+            ask = pranix_tools.match(text, pending=self.pranix.waiting())
+            if ask is not None:
+                return self.start_pranix(text, ask)
         if routine is None and key is None and provider is None:
             # Browser shortcuts need the app input goes to: the target, else
             # the app the client reports in front (None when it does not say).
@@ -1312,6 +1319,33 @@ class Session:
         "mode_unavailable": "that mode is not available",
         "guide_mode": "Guide mode never acts; switch to Background or Drive to run it",
     }
+
+    def start_pranix(self, text, ask):
+        """Answer a Pranix tools request (pranix_tools.py) as a task of its own:
+        the answer is said; a merge waits for the spoken approval."""
+        t = self.tasks.add(text, activate=True)
+        self.user_tasks.add(t.id)
+        self.stopped.discard(t.id)
+        self.asked.discard(t.id)
+        self.current = t.id
+        self.job = asyncio.create_task(self.run_pranix(t, ask))
+        return self.describe(t)
+
+    async def run_pranix(self, t, ask):
+        try:
+            await self.publish_tasks()
+            answer = await self.pranix.answer(ask)
+            self.tasks.note("pranix: " + answer[:200], t.id)
+            await self.emit("say", text=answer)
+        except asyncio.CancelledError:
+            await self._cancelled_job(t)
+            raise
+        except Exception as exc:
+            await self.task_crashed(t, exc)
+        self.tasks.done(t.id)
+        self.current = None
+        await self.publish_tasks()
+        await self.label("Listening")
 
     def start_instant(self, text, intent, mode=None, decider=None, user=False):
         """Run an instant command as a task of its own (src/freefall/instant.py)."""
