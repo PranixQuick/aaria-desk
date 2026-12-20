@@ -130,7 +130,7 @@ def test_the_windows_launcher_speaks_on_an_empty_line_and_asks_before_downloadin
     ask = start.index("Download it now? (Y/N)")
     assert start.index('if /i not "%OK%"=="Y" goto ask', ask) < start.index("speech-model install whisper:small", ask)
     # the spoken words go to the client exactly like a typed task
-    assert start.index(":run_task") < start.index('"!CLIENT!" --text "!TASK!"')
+    assert start.index(":run_task") < start.index('"!CLIENT!" !AARIA_MODE_ARG! --text "!TASK!"')
     assert "chcp 65001" in start, "Telugu and Hindi text must survive the console"
 
 
@@ -143,4 +143,4 @@ def test_hands_free_mode_is_off_unless_asked_and_loops_on_hey_aaria():
     assert '"%PY%" -I -B -m freefall.cli hear --wake --language "%AARIA_LANGUAGE%"' in wake
     # no wake word available (exit 4): back to typing; anything else: listen again
     assert 'if "%CODE%"=="4" goto ask' in wake and 'if not "%CODE%"=="0" goto wake' in wake
-    assert '"!CLIENT!" --text "!TASK!"' in wake
+    assert '"!CLIENT!" !AARIA_MODE_ARG! --text "!TASK!"' in wake

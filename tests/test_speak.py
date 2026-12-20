@@ -82,7 +82,7 @@ def test_the_launcher_reads_replies_aloud_only_when_asked():
     assert start.count('if /i "!AARIA_SPEAK!"=="on" (') == 2
     assert start.count('"!PY!" -I -B -m freefall.cli speak --language "!AARIA_LANGUAGE!" < "!SPOKEN!"') == 2
     # off: the client runs exactly as before
-    assert start.count(') else (\n  "!CLIENT!" --text "!TASK!"\n)') == 2
+    assert start.count(') else (\n  "!CLIENT!" !AARIA_MODE_ARG! --text "!TASK!"\n)') == 2
 
 
 def test_speak_reads_a_real_file_on_stdin(tmp_path):
@@ -116,3 +116,12 @@ def test_the_powershell_speaker_script_parses_on_windows():
         timeout=60,
     )
     assert done.returncode == 0 and b"parsed" in done.stdout, done.stderr
+
+
+def test_guide_mode_knows_the_pranix_products_and_never_takes_secrets():
+    from freefall.brain.prompt import system_prompt
+
+    g = system_prompt(guide=True, platform="windows")
+    assert "EdProSys (edprosys.com)" in g and "QuickScanZ (quickscanz.com)" in g
+    assert "Telugu, Hindi or English" in g and "passwords, OTPs, card or bank numbers" in g
+    assert "EdProSys" not in system_prompt(platform="windows"), "only Guide mode carries it"
