@@ -235,6 +235,9 @@ if ($LASTEXITCODE -ne 0) { throw "pywin32 as pruned does not import" }
 # bundled brain (freefall hear), so a broken one fails the build, not the user.
 & $Python -I -B -c "import sounddevice, onnxruntime, onnx_asr, numpy; print('voice ok', sounddevice.__version__, onnxruntime.__version__)"
 if ($LASTEXITCODE -ne 0) { throw "the microphone or on-device speech engine does not import" }
+# The "Hey Aaria" wake word loads from the bundled brain with its model files.
+& $Python -I -B -c "from freefall.audio.wake import Detector; d = Detector(); print('hey aaria ok', d.threshold)"
+if ($LASTEXITCODE -ne 0) { throw "the Hey Aaria wake word does not load (audio/wake_models missing?)" }
 # The launchers: freefall.cmd (the Start menu entry) starts the brain through
 # freefall-brain.cmd and asks for tasks; bin\freefall-brain.cmd runs that one
 # from PATH, which holds only bin\ (public #1105). cmd.exe runs them, so no

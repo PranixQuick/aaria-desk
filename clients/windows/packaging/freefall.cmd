@@ -105,6 +105,8 @@ chcp 65001 >nul
 set "PYTHONIOENCODING=utf-8"
 set "HEARD=%TEMP%\aaria-desk-heard.txt"
 set "PY=%HERE%brain\python\python.exe"
+rem AARIA_WAKE=on: hands-free. Say "Hey Aaria", then the task (on this laptop).
+if /i "%AARIA_WAKE%"=="on" goto wake
 
 :ask
 set "TASK="
@@ -139,6 +141,25 @@ setlocal EnableDelayedExpansion
 echo You said: !TASK!
 endlocal
 goto run_task
+
+:wake
+echo Hands-free: say "Hey Aaria", then your task. Close this window to stop.
+"%PY%" -I -B -m freefall.cli hear --wake --language "%AARIA_LANGUAGE%" > "%HEARD%"
+set "CODE=%ERRORLEVEL%"
+if "%CODE%"=="3" goto need_model
+if "%CODE%"=="4" goto ask
+if not "%CODE%"=="0" goto wake
+set "TASK="
+set /p TASK=<"%HEARD%"
+del "%HEARD%" >nul 2>&1
+if not defined TASK goto wake
+setlocal EnableDelayedExpansion
+echo You said: !TASK!
+set "TASK=!TASK:"=!"
+"!CLIENT!" --text "!TASK!"
+endlocal
+echo.
+goto wake
 
 :need_model
 echo Speaking needs the on-device speech model (about 250 MB, downloaded once,

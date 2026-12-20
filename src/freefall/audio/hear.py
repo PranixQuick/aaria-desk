@@ -102,8 +102,25 @@ def run(args) -> int:
     cfg.stt_language = language
     stt = make_stt(spec, cfg)
 
+    detector = None
+    if getattr(args, "wake", False):
+        from .wake import Detector, WakeUnavailable
+
+        try:
+            detector = Detector()
+        except WakeUnavailable as exc:
+            print(str(exc), file=sys.stderr)
+            return 4
+
     async def main() -> str:
-        return await hear_once(mic_chunks(), stt.transcribe, wait_s=args.wait, max_s=args.max_seconds)
+        chunks = mic_chunks()
+        if detector is not None:
+            from .wake import wait_for_wake
+
+            print('Say "Hey Aaria"...', file=sys.stderr, flush=True)
+            await wait_for_wake(chunks, detector)
+            print("Yes? Listening.", file=sys.stderr, flush=True)
+        return await hear_once(chunks, stt.transcribe, wait_s=args.wait, max_s=args.max_seconds)
 
     try:
         print(asyncio.run(main()), flush=True)
@@ -111,6 +128,6 @@ def run(args) -> int:
     except NothingHeard as exc:
         print(str(exc), file=sys.stderr)
         return 2
-    except (LocalSpeechError, RuntimeError) as exc:
+    except (LocalSpeechError, RuntimeError, EOFError) as exc:
         print(f"Could not listen: {exc}", file=sys.stderr)
         return 2

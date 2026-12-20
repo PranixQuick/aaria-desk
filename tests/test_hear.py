@@ -132,3 +132,15 @@ def test_the_windows_launcher_speaks_on_an_empty_line_and_asks_before_downloadin
     # the spoken words go to the client exactly like a typed task
     assert start.index(":run_task") < start.index('"!CLIENT!" --text "!TASK!"')
     assert "chcp 65001" in start, "Telugu and Hindi text must survive the console"
+
+
+def test_hands_free_mode_is_off_unless_asked_and_loops_on_hey_aaria():
+    from pathlib import Path
+
+    start = (Path(__file__).parents[1] / "clients/windows/packaging/freefall.cmd").read_text(encoding="ascii")
+    assert 'if /i "%AARIA_WAKE%"=="on" goto wake' in start
+    wake = start[start.index(":wake\n") :]
+    assert '"%PY%" -I -B -m freefall.cli hear --wake --language "%AARIA_LANGUAGE%"' in wake
+    # no wake word available (exit 4): back to typing; anything else: listen again
+    assert 'if "%CODE%"=="4" goto ask' in wake and 'if not "%CODE%"=="0" goto wake' in wake
+    assert '"!CLIENT!" --text "!TASK!"' in wake

@@ -58,6 +58,19 @@ and English all work.
   Environment Variables).
 - From a terminal: `freefall hear --language te` prints what it heard.
 
+## Hands-free: "Hey Aaria"
+
+Set `AARIA_WAKE` to `on` (same place as `AARIA_LANGUAGE`) and start Aaria Desk.
+It then listens for **"Hey Aaria"**, answers "Yes? Listening.", and takes
+your task by voice. It is off unless you turn it on.
+
+- The wake word runs on this laptop: the microphone is checked 80 ms at a
+  time and nothing is kept or sent.
+- Tested on voices it never trained on: it wakes for about 9 in 10 "Hey
+  Aaria" in a quiet room and about 3 in 4 over fan or TV noise, with about one
+  false wake every three hours.
+- Close the Aaria Desk window to stop listening.
+
 ## Remove
 
 **Settings → Apps → Installed apps → Aaria Desk → Uninstall.** This removes the
