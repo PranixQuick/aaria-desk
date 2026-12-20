@@ -1,0 +1,29 @@
+{
+  "name": "hey_aaria",
+  "phrases": [
+    "Hey Aaria"
+  ],
+  "threshold": 0.84,
+  "sample_rate": 16000,
+  "channels": 1,
+  "sample_format": "int16",
+  "frame_samples": 1280,
+  "frame_ms": 80,
+  "embeddings_per_decision": 16,
+  "embedding_dim": 96,
+  "refractory_ms": 2000,
+  "confirm_frames": 2,
+  "pipeline": [
+    "melspectrogram.tflite|onnx",
+    "embedding_model.tflite|onnx",
+    "hey_aaria.tflite|onnx"
+  ],
+  "head_input": "input [1,16,96] float32",
+  "head_output": "score [1,1] float32 0..1",
+  "license": "Apache-2.0",
+  "ensemble_members": 10,
+  "member_arch": {
+    "dense": 5,
+    "tcn": 5
+  }
+}

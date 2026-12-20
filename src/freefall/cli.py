@@ -1584,6 +1584,7 @@ def build_parser() -> argparse.ArgumentParser:
     hear.add_argument("--language", default="", help="te, hi, en or any ISO 639-1 code; empty: detect")
     hear.add_argument("--wait", type=float, default=8.0, help="seconds to wait for you to start talking")
     hear.add_argument("--max-seconds", type=float, default=15.0, help="the longest request it records")
+    hear.add_argument("--wake", action="store_true", help='wait for "Hey Aaria" first (on this computer)')
     hear.set_defaults(func=cmd_hear)
     mcp = sub.add_parser("mcp", help="expose local brain tools over stdio or HTTP")
     mcp.add_argument("--http", metavar="127.0.0.1:8766")
