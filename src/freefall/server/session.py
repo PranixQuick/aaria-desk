@@ -15,7 +15,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from .. import autofill, draw, instant, pranix_tools
+from .. import autofill, clock_answer, draw, instant, pranix_tools
 from ..app_notes import AppNotes
 from ..audio import local_speech
 from ..audio.local_speech import LocalSpeechError, is_local
@@ -380,6 +380,7 @@ class Session:
         # Aaria Desk password autofill (autofill.py): on a sign-in page, the
         # password manager fills it on the spoken "yes, fill it".
         self.autofill = autofill.Filler()
+        self.clock_answer = clock_answer.Clock()
         self.displays = {}  # display id -> session.create display info (origin, size in points)
         self.last_scroll = None  # (brain clock, dx, dy) of the last scroll that ran: "again"
         self.request_pointer = None  # {x, y} global points sent with the current request
@@ -1111,6 +1112,10 @@ class Session:
         # always planned by the model.
         # Aaria Desk: Pranix questions and merges are answered here, without a model.
         if user and routine is None and key is None and provider is None:
+            # "what time is it": the laptop's clock, never a model's guess.
+            when = clock_answer.match(text)
+            if when is not None:
+                return self.start_pranix(text, when, answer=self.clock_answer.answer)
             fill = autofill.match(text, pending=self.autofill.waiting())
             if fill is not None:
                 return self.start_pranix(text, fill, answer=self.answer_autofill)
