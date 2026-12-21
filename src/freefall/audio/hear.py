@@ -25,6 +25,55 @@ DEFAULT_STT = "whisper:small"
 AARIA_LANGUAGES = {"te": "Telugu", "hi": "Hindi", "en": "English"}
 
 
+class ConsoleKeys:
+    """The Windows console keyboard, so a task can be typed while Aaria listens."""
+
+    def __init__(self):
+        import msvcrt  # Windows only; ImportError elsewhere
+
+        self._m = msvcrt
+
+    def pressed(self) -> bool:
+        return bool(self._m.kbhit())
+
+    def read_line(self) -> str:
+        import sys
+
+        first = self._m.getwch()
+        if first in "\r\n":
+            return ""
+        sys.stderr.write(first)
+        sys.stderr.flush()
+        return first + input()
+
+
+def console_keys():
+    try:
+        return ConsoleKeys()
+    except ImportError:
+        return None
+
+
+async def spoken_or_typed(listen: Awaitable[str], keys) -> str:
+    """Whichever comes first: the spoken request (`listen`) or, once a key is
+    pressed, the line typed. Listening stops as soon as typing starts."""
+    task = asyncio.ensure_future(listen)
+    try:
+        while not task.done():
+            if keys is not None and keys.pressed():
+                task.cancel()
+                try:
+                    await task
+                except BaseException:  # noqa: BLE001 - cancelled or failed: typing wins either way
+                    pass
+                return (await asyncio.to_thread(keys.read_line)).strip()
+            await asyncio.sleep(0.05)
+        return task.result()
+    finally:
+        if not task.done():
+            task.cancel()
+
+
 class NothingHeard(RuntimeError):
     """No speech before the wait ran out, or only noise. The message is for the user."""
 
@@ -145,7 +194,11 @@ def run(args) -> int:
             print('Say "Hey Aaria"...', file=sys.stderr, flush=True)
             await wait_for_wake(chunks, detector)
             print("Yes? Listening.", file=sys.stderr, flush=True)
-        return await hear_once(chunks, stt.transcribe, wait_s=args.wait, max_s=args.max_seconds)
+        listen = hear_once(chunks, stt.transcribe, wait_s=args.wait, max_s=args.max_seconds)
+        if getattr(args, "or_type", False):
+            print("Listening... speak now, or start typing.", file=sys.stderr, flush=True)
+            return await spoken_or_typed(listen, console_keys())
+        return await listen
 
     try:
         print(asyncio.run(main()), flush=True)

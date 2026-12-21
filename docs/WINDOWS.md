@@ -45,9 +45,10 @@ would do, but does not click or type yet. Press **Esc twice** to stop a task.
 
 ## Speak instead of typing
 
-At *What should Aaria Desk do?* press **Enter** on an empty line and speak.
-Aaria Desk waits until you stop talking, turns your words into text **on this
-laptop**, shows "You said: ..." and runs it like a typed task. Telugu, Hindi
+At *What should Aaria Desk do?* just speak: Aaria Desk is already listening.
+It waits until you stop talking, turns your words into text **on this
+laptop**, shows "Task: ..." and runs it. To type instead, start typing: the
+first key stops listening, and Enter runs the typed task. Telugu, Hindi
 and English all work.
 
 - The first time, it asks to download the on-device speech model (about

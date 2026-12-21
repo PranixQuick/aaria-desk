@@ -102,10 +102,9 @@ exit /b 1
 :ready
 echo Aaria Desk is ready. Esc twice stops a task.
 echo The brain keeps running in its own window; close that window to stop it.
-echo Type a task and press Enter, or press Enter on an empty line and speak
-echo (Telugu, Hindi or English). Your voice is turned into text on this laptop;
-echo it is not sent. For hands-free "Hey Aaria", open "Aaria Desk (Hey Aaria)"
-echo from the Start menu.
+echo Just speak your task (Telugu, Hindi or English), or start typing it and
+echo press Enter. Your voice is turned into text on this laptop; it is not sent.
+echo For hands-free "Hey Aaria", open "Aaria Desk (Hey Aaria)" from the Start menu.
 echo.
 rem UTF-8, so a spoken Telugu or Hindi request reaches the client intact.
 chcp 65001 >nul
@@ -121,9 +120,22 @@ rem AARIA_WAKE=on: hands-free. Say "Hey Aaria", then the task (on this laptop).
 if /i "%AARIA_WAKE%"=="on" goto wake
 
 :ask
+rem Aaria listens as soon as it asks (no Enter needed); a key pressed switches
+rem to typing. Exit 3: the speech model is missing. Anything else: ask again.
+echo.
+echo What should Aaria Desk do?
+"%PY%" -I -B -m freefall.cli hear --or-type --wait 60 --language "%AARIA_LANGUAGE%" > "%HEARD%"
+set "CODE=%ERRORLEVEL%"
+if "%CODE%"=="3" goto need_model
+if not "%CODE%"=="0" goto ask
 set "TASK="
-set /p "TASK=What should Aaria Desk do? "
-if not defined TASK goto speak
+set /p TASK=<"%HEARD%"
+del "%HEARD%" >nul 2>&1
+if not defined TASK goto ask
+setlocal EnableDelayedExpansion
+echo Task: !TASK!
+endlocal
+goto run_task
 
 :run_task
 rem Delayed expansion keeps & | < > ^ in the task as text; quotes are dropped
@@ -142,25 +154,6 @@ if /i "!AARIA_SPEAK!"=="on" (
 endlocal
 echo.
 goto ask
-
-:speak
-rem AARIA_LANGUAGE: te, hi or en (empty: detect). The model runs on this laptop.
-echo Listening... speak now.
-"%PY%" -I -B -m freefall.cli hear --language "%AARIA_LANGUAGE%" > "%HEARD%"
-set "CODE=%ERRORLEVEL%"
-if "%CODE%"=="3" goto need_model
-if not "%CODE%"=="0" (
-  echo.
-  goto ask
-)
-set "TASK="
-set /p TASK=<"%HEARD%"
-del "%HEARD%" >nul 2>&1
-if not defined TASK goto ask
-setlocal EnableDelayedExpansion
-echo You said: !TASK!
-endlocal
-goto run_task
 
 :wake
 echo Hands-free: say "Hey Aaria", then your task. Close this window to stop.
@@ -197,4 +190,4 @@ set "OK="
 set /p "OK=Download it now? (Y/N) "
 if /i not "%OK%"=="Y" goto ask
 "%PY%" -I -B -m freefall.cli speech-model install whisper:small
-goto speak
+goto ask

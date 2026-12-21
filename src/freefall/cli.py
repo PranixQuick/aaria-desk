@@ -1585,6 +1585,9 @@ def build_parser() -> argparse.ArgumentParser:
     hear.add_argument("--wait", type=float, default=8.0, help="seconds to wait for you to start talking")
     hear.add_argument("--max-seconds", type=float, default=15.0, help="the longest request it records")
     hear.add_argument("--wake", action="store_true", help='wait for "Hey Aaria" first (on this computer)')
+    hear.add_argument(
+        "--or-type", action="store_true", help="listen, but take a typed line instead once a key is pressed (Windows)"
+    )
     hear.set_defaults(func=cmd_hear)
     speak = sub.add_parser(
         "speak", help="Aaria Desk on Windows: pass the client's output through and read its replies aloud"

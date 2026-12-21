@@ -256,7 +256,10 @@ def test_the_launcher_stops_when_the_client_fails_and_never_says_ready(tmp_path)
     script = START.replace(r"bin\freefall-windows.exe", r"bin\freefall-windows.cmd")
     script = script.replace('"%CLIENT%" --fake', 'call "%CLIENT%" --fake')
     script = script.replace('start "Aaria Desk brain" /min "%HERE%', 'call "%HERE%')
-    script = script.replace('set /p "TASK=What should Aaria Desk do? "', "echo TASK-PROMPT& exit /b 0")
+    script = script.replace(
+        '"%PY%" -I -B -m freefall.cli hear --or-type --wait 60 --language "%AARIA_LANGUAGE%" > "%HEARD%"',
+        "echo TASK-PROMPT& exit /b 0",
+    )
     # The owner token comes from the bundled Python; the stand-in prints a fixed one.
     token_call = 'call "%MISSING%" -I -B -c "import secrets; print(secrets.token_hex(32))"'
     assert token_call in script

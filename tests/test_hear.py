@@ -119,16 +119,21 @@ def test_hear_is_a_cli_command():
     assert ns.func is cli.cmd_hear and ns.language == "te"
 
 
-def test_the_windows_launcher_speaks_on_an_empty_line_and_asks_before_downloading():
+def test_the_windows_launcher_listens_without_enter_and_asks_before_downloading():
+    """21 Dec laptop test: the founder spoke at the task prompt and nothing
+    happened, because listening needed Enter first. Now it listens at once and
+    typing still works (a key pressed switches to typing)."""
     from pathlib import Path
 
     start = (Path(__file__).parents[1] / "clients/windows/packaging/freefall.cmd").read_text(encoding="ascii")
-    assert "if not defined TASK goto speak" in start
-    assert '"%PY%" -I -B -m freefall.cli hear --language "%AARIA_LANGUAGE%"' in start
+    ask = start[start.index(":ask\n") : start.index(":run_task")]
+    assert '"%PY%" -I -B -m freefall.cli hear --or-type --wait 60 --language "%AARIA_LANGUAGE%"' in ask
+    assert 'set /p "TASK=' not in start and "goto speak" not in start
+    assert 'if not "%CODE%"=="0" goto ask' in ask and "goto run_task" in ask
     # exit 3 = the model is missing: ask first, download only on Y, then listen again
     assert 'if "%CODE%"=="3" goto need_model' in start
-    ask = start.index("Download it now? (Y/N)")
-    assert start.index('if /i not "%OK%"=="Y" goto ask', ask) < start.index("speech-model install whisper:small", ask)
+    dl = start.index("Download it now? (Y/N)")
+    assert start.index('if /i not "%OK%"=="Y" goto ask', dl) < start.index("speech-model install whisper:small", dl)
     # the spoken words go to the client exactly like a typed task
     assert start.index(":run_task") < start.index('"!CLIENT!" !AARIA_MODE_ARG! --text "!TASK!"')
     assert "chcp 65001" in start, "Telugu and Hindi text must survive the console"
@@ -190,3 +195,66 @@ def test_hear_once_rejects_a_model_loop(monkeypatch):
     with pytest.raises(hear.NothingHeard) as e:
         run(hear.hear_once(chunks_of(quiet(0.3) + tone(1.0) + quiet(1.2)), transcribe))
     assert "no words" in str(e.value)
+
+
+class _Keys:
+    def __init__(self, after_s, line):
+        self.t0, self.after_s, self.line = None, after_s, line
+
+    def pressed(self):
+        import time
+
+        self.t0 = self.t0 or time.monotonic()
+        return time.monotonic() - self.t0 >= self.after_s
+
+    def read_line(self):
+        return self.line
+
+
+def test_speaking_wins_when_no_key_is_pressed():
+    async def listen():
+        await asyncio.sleep(0.05)
+        return "what time is it"
+
+    assert asyncio.run(hear.spoken_or_typed(listen(), _Keys(60, "x"))) == "what time is it"
+
+
+def test_a_key_stops_listening_and_the_typed_line_wins():
+    stopped = []
+
+    async def listen():
+        try:
+            await asyncio.sleep(3600)
+        except asyncio.CancelledError:
+            stopped.append(True)
+            raise
+        return "never"
+
+    assert asyncio.run(hear.spoken_or_typed(listen(), _Keys(0.1, "  open edprosys  "))) == "open edprosys"
+    assert stopped == [True]
+
+
+def test_nothing_heard_still_reaches_the_launcher():
+    async def listen():
+        raise hear.NothingHeard("I did not hear anything.")
+
+    with pytest.raises(hear.NothingHeard):
+        asyncio.run(hear.spoken_or_typed(listen(), None))
+
+
+def test_hear_or_type_prints_the_typed_or_spoken_words(monkeypatch, capsys):
+    from freefall.audio import local_speech, sources, stt
+
+    monkeypatch.setattr(local_speech, "problem", lambda spec: None)
+    monkeypatch.setattr(sources, "mic_chunks", lambda: chunks_of(quiet(0.3) + tone(1.0) + quiet(1.2)))
+
+    class Fake:
+        async def transcribe(self, pcm, rate):
+            return "what time is it"
+
+    monkeypatch.setattr(stt, "make_stt", lambda spec, cfg: Fake())
+    monkeypatch.setattr(hear, "console_keys", lambda: None)
+    args = types.SimpleNamespace(stt="", language="", wait=8.0, max_seconds=15.0, or_type=True)
+    assert hear.run(args) == 0
+    out = capsys.readouterr()
+    assert out.out == "what time is it\n" and "speak now, or start typing" in out.err
