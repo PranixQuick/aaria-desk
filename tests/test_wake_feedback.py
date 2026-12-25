@@ -552,33 +552,38 @@ def test_the_words_are_written_as_utf8_whatever_the_code_page(monkeypatch):
     assert raw.getvalue().decode("utf-8") == f"{TELUGU}\n{HINDI}\n"
 
 
+def dash_i(code: str, out: Path) -> subprocess.CompletedProcess:
+    """Run `code` the way the Windows launcher runs Python: `python -I ... > file`.
+    -I ignores PYTHONIOENCODING, so Python picks the file's encoding itself."""
+    with open(out, "wb") as f:
+        return subprocess.run([sys.executable, "-I", "-c", code], stdout=f, stderr=subprocess.PIPE, timeout=120)
+
+
 def test_telugu_words_reach_a_file_the_way_the_launcher_runs_python(tmp_path):
-    """The launcher runs `python -I ... hear > file`: -I ignores PYTHONIOENCODING,
-    so Python picks the file's encoding itself. Where that is not UTF-8 (Windows),
-    a plain print of Telugu stops with an error; print_words still writes UTF-8."""
     src = str(Path(hear.__file__).resolve().parents[2])
-
-    def run(code: str, name: str):
-        with open(tmp_path / name, "wb") as f:
-            done = subprocess.run([sys.executable, "-I", "-c", code], stdout=f, stderr=subprocess.PIPE, timeout=120)
-        return done, (tmp_path / name).read_bytes()
-
-    done, data = run(
-        f"import sys; sys.path.insert(0, {src!r}); from freefall.audio import hear; hear.print_words({ascii(TELUGU)})",
-        "words.txt",
+    code = (
+        f"import sys; sys.path.insert(0, {src!r}); from freefall.audio import hear; hear.print_words({ascii(TELUGU)})"
     )
+    done = dash_i(code, tmp_path / "words.txt")
     assert done.returncode == 0, done.stderr.decode("utf-8", "replace")
-    assert data.decode("utf-8").splitlines() == [TELUGU]
+    assert (tmp_path / "words.txt").read_bytes().decode("utf-8").splitlines() == [TELUGU]
 
-    # The reason print_words exists, checked wherever it applies (the Windows
-    # runner): the encoding Python picks for that file cannot hold Telugu.
-    done, _ = run("import sys; sys.stderr.write(sys.stdout.encoding)", "encoding.txt")
-    picked = done.stderr.decode("ascii")
-    try:
+
+def test_on_windows_a_plain_print_of_telugu_to_that_file_stops_with_an_error(tmp_path):
+    """Why print_words exists. On Windows, Python writes a file in the
+    computer's code page (cp1252 on most), which has no Telugu or Hindi
+    letters: a plain print of the words ended the program with an error, and
+    the launcher got nothing."""
+    if sys.platform != "win32":
+        pytest.skip("only Windows writes files in a code page; elsewhere it is UTF-8 already")
+    done = dash_i("import sys; sys.stderr.write(f'{sys.stdout.encoding} {sys.flags.utf8_mode}')", tmp_path / "a.txt")
+    picked, utf8_mode = done.stderr.decode("ascii").split()
+    if utf8_mode != "0":
+        pytest.skip("this Python writes UTF-8 everywhere (UTF-8 mode)")
+    with pytest.raises(UnicodeEncodeError):
         TELUGU.encode(picked)
-    except UnicodeEncodeError:
-        done, _ = run(f"print({ascii(TELUGU)})", "plain.txt")
-        assert done.returncode != 0 and b"UnicodeEncodeError" in done.stderr, picked
+    done = dash_i(f"print({ascii(TELUGU)})", tmp_path / "plain.txt")
+    assert done.returncode != 0 and b"UnicodeEncodeError" in done.stderr, picked
 
 
 # ---------------------------------------------------------------- the real model on the recorded clips
