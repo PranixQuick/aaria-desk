@@ -238,6 +238,9 @@ if ($LASTEXITCODE -ne 0) { throw "the microphone or on-device speech engine does
 # The "Hey Aaria" wake word loads from the bundled brain with its model files.
 & $Python -I -B -c "from freefall.audio.wake import Detector; d = Detector(); print('hey aaria ok', d.threshold)"
 if ($LASTEXITCODE -ne 0) { throw "the Hey Aaria wake word does not load (audio/wake_models missing?)" }
+# The tone when "Hey Aaria" is heard is Python's own winsound (audio/hear.py).
+& $Python -I -B -c "import winsound; print('hey aaria tone ok')"
+if ($LASTEXITCODE -ne 0) { throw "the bundled Python has no winsound (the Hey Aaria tone)" }
 # The launchers: freefall.cmd (the Start menu entry) starts the brain through
 # freefall-brain.cmd and asks for tasks; bin\freefall-brain.cmd runs that one
 # from PATH, which holds only bin\ (public #1105). cmd.exe runs them, so no

@@ -268,14 +268,24 @@ ci-security: ci-secrets ci-deps ci-workflows ci-leaks ci-conflicts
 ci-secrets: tools-gitleaks
 	$(TOOLS_BIN)/gitleaks detect --source . --no-banner --redact --exit-code 1
 
+# Advisories the audit passes over. Each entry needs: why it cannot reach
+# Freefall, what keeps that true, and when it goes. Keep this empty when you can.
+#
+# GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940, Pillow, Dec 2026): ImageMath's integer
+# divide and modulo crash on INT32_MIN and -1. No fixed Pillow exists yet
+# (13.0.0 is the newest), so the pin cannot move. Nothing here uses ImageMath.
+# tests/test_audit_exceptions.py fails if that changes, and when the Pillow pin
+# moves: bump to a fixed Pillow, then delete this entry.
+AUDIT_IGNORE := --ignore-vuln GHSA-rr9w-vmjp-9cg9
+
 # Known vulnerabilities: every exact Python pin (pyproject.toml, all platforms
 # and extras), the DMG's hashed brain lock, the CI tools' lock; then RustSec
 # advisories, licenses and sources (crates.io only) with cargo-deny.
 ci-deps: tools-python tools-cargo-deny
 	$(TPY)/python scripts/ci/gate.py pins --out .scratch/ci/pins.txt
-	$(TPY)/pip-audit --strict --progress-spinner off --no-deps --disable-pip -r .scratch/ci/pins.txt
+	$(TPY)/pip-audit --strict --progress-spinner off --no-deps --disable-pip $(AUDIT_IGNORE) -r .scratch/ci/pins.txt
 	@if [ -f scripts/brain-lock.txt ]; then \
-		$(TPY)/pip-audit --strict --progress-spinner off --require-hashes --disable-pip -r scripts/brain-lock.txt; fi
+		$(TPY)/pip-audit --strict --progress-spinner off --require-hashes --disable-pip $(AUDIT_IGNORE) -r scripts/brain-lock.txt; fi
 	$(TPY)/pip-audit --strict --progress-spinner off --require-hashes --disable-pip -r scripts/ci/requirements-tools.txt
 	PATH="$(TOOLCHAIN_BIN):$$PATH" $(TOOLS_BIN)/cargo-deny --manifest-path $(CLIENTS) --locked check
 

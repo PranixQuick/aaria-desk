@@ -61,9 +61,11 @@ and English all work.
 
 ## Hands-free: "Hey Aaria"
 
-Set `AARIA_WAKE` to `on` (same place as `AARIA_LANGUAGE`) and start Aaria Desk.
-It then listens for **"Hey Aaria"**, answers "Yes? Listening.", and takes
-your task by voice. It is off unless you turn it on.
+Open **Aaria Desk (Hey Aaria)** from the Start menu (or set `AARIA_WAKE` to
+`on`, same place as `AARIA_LANGUAGE`, and start Aaria Desk). It then listens
+for **"Hey Aaria"**, plays a short beep, shows "Yes? Listening.", and takes
+your task by voice. Say the task after the beep. It is off unless you turn it
+on.
 
 - The wake word runs on this laptop: the microphone is checked 80 ms at a
   time and nothing is kept or sent.
@@ -71,6 +73,41 @@ your task by voice. It is off unless you turn it on.
   Aaria" in a quiet room and about 3 in 4 over fan or TV noise, with about one
   false wake every three hours.
 - Close the Aaria Desk window to stop listening.
+- To turn the beep off, set `AARIA_BEEP` to `off`.
+
+### What Aaria hears while it waits
+
+One line in the window shows that Aaria is listening and what it hears. It
+changes every two seconds:
+
+    Listening... microphone: OK; "Hey Aaria" now 0.31, best 0.74 (needs 0.84)
+
+- **microphone** is the loudest moment of the last two seconds: `no sound`,
+  `quiet`, `OK` or `loud`. A silent room reads `quiet`; while you speak it
+  should read `OK`. `loud` means the sound is hitting the microphone's limit.
+- **"Hey Aaria" now** is how close the last two seconds came to "Hey Aaria",
+  from 0 to 1, and **best** is the closest since it started waiting. Aaria
+  wakes when "now" reaches the number after "needs".
+- A microphone that sends nothing at all for ten seconds turns the line into
+  "microphone: no sound. Is it muted or switched off?".
+- If Aaria half-hears "Hey Aaria" twice within ten seconds, and all of it is
+  very quiet, it says so in plain words: "Your microphone is very quiet — move
+  closer or raise the mic level in Windows Sound settings." (Settings >
+  System > Sound > Input.) It says the same right after "Yes? Listening." when
+  the "Hey Aaria" that woke it was too quiet for your task to be recorded. A
+  silent room, or a television in the next room, is not told this.
+- If the microphone stops sending sound altogether (unplugged, blocked, or the
+  laptop woke from sleep), Aaria says "Your microphone sent no sound..." and
+  starts listening again by itself.
+- If the dots after "Listening" stop moving and the window's title starts
+  with "Select", a click in the window has paused it: press Esc.
+
+If it still does not wake, run this in a terminal, say "Hey Aaria" a few
+times, and send what it prints. It lists every score above 0.05, how loud
+the sound behind it was, and the microphone level in numbers (0 dB is the
+loudest a microphone can send; speech is usually between -30 and -15):
+
+    "C:\Program Files\Aaria Desk\brain\python\python.exe" -I -B -m freefall.cli hear --wake --scores
 
 ## Replies read aloud
 
