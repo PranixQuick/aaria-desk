@@ -9,6 +9,10 @@ By default the audio never leaves the machine: the default engine is the
 on-device Whisper model (`whisper:small`, which understands Telugu, Hindi and
 English). A hosted speech service is used only when the user names one with
 --stt.
+
+With --wake it waits for "Hey Aaria" first (audio/wake.py). While it waits it
+shows what the microphone hears, and when it wakes it plays a short tone, so
+the person knows to speak without watching the window (AD-14).
 """
 
 from __future__ import annotations
@@ -78,6 +82,9 @@ class NothingHeard(RuntimeError):
     """No speech before the wait ran out, or only noise. The message is for the user."""
 
 
+# No "press Enter": the launcher listens again by itself (AD-13), or waits for
+# the next "Hey Aaria".
+NOT_HEARD = "I did not hear anything."
 GAP_S = 3.0  # longest pause between microphone chunks before giving up
 MIC_SILENT = (
     "Your microphone sent no sound. Check Windows Settings > Privacy & security > "
@@ -101,6 +108,65 @@ async def _flowing(chunks: AsyncIterator[tuple[bytes, int]], wait_s: float) -> A
             raise NothingHeard(MIC_SILENT) from None
         limit = GAP_S
         yield item
+
+
+BEEP_HZ = 880  # the tone when "Hey Aaria" is heard
+BEEP_MS = 150
+# The microphone hears that tone from the laptop's own speakers. The audio
+# from while it played, and this long after for the room to go quiet again,
+# is dropped: it is not part of the request.
+BEEP_TAIL_S = 0.15
+
+
+def wake_beep() -> bool:
+    """A short tone when "Hey Aaria" is heard, so the person knows to speak
+    without watching the window. Windows only (winsound comes with Python);
+    AARIA_BEEP=off turns it off. True when it played."""
+    import os
+    import sys
+
+    if sys.platform != "win32":
+        return False
+    if os.environ.get("AARIA_BEEP", "").strip().lower() == "off":
+        return False
+    try:
+        import winsound
+
+        winsound.Beep(BEEP_HZ, BEEP_MS)
+    except (ImportError, RuntimeError):  # no winsound in this Python, or nothing to play it on
+        return False
+    return True
+
+
+async def skip_audio(chunks: AsyncIterator[tuple[bytes, int]], seconds: float) -> None:
+    """Drop the next `seconds` of audio from `chunks` (whole chunks, counted in samples)."""
+    left = None
+    async for pcm, rate in _flowing(chunks, 0.0):
+        if left is None:
+            left = round(seconds * rate)
+        left -= len(pcm) // 2
+        if left <= 0:
+            return
+
+
+def print_words(text: str) -> None:
+    """The words on stdout, as UTF-8 whatever this computer's code page is.
+
+    The Windows launcher sends this output to a file and reads it back as
+    UTF-8. Python writes a file in the Windows code page instead (cp1252 on
+    most laptops, which has no Telugu or Hindi letters), and the launcher's
+    PYTHONIOENCODING cannot change that: it starts Python with -I, which
+    ignores it. So a Telugu or Hindi request stopped here with an error and
+    never reached the launcher."""
+    import sys
+
+    switch = getattr(sys.stdout, "reconfigure", None)
+    if switch is not None:
+        try:
+            switch(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):  # a stream that cannot switch: print as it is
+            pass
+    print(text, flush=True)
 
 
 async def record_utterance(
@@ -127,11 +193,11 @@ async def record_utterance(
             elif e.kind == "end":
                 return e.pcm, rate
         if not started and heard >= wait_s:
-            raise NothingHeard("I did not hear anything. Press Enter and speak.")
+            raise NothingHeard(NOT_HEARD)
     if vad is not None:
         for e in vad.flush():
             return e.pcm, rate
-    raise NothingHeard("I did not hear anything. Press Enter and speak.")
+    raise NothingHeard(NOT_HEARD)
 
 
 async def hear_once(
@@ -144,7 +210,7 @@ async def hear_once(
     """Record one utterance and return its words (noise tags removed)."""
     pcm, rate = await record_utterance(chunks, wait_s=wait_s, max_s=max_s)
     if not heard_speech(pcm, rate):
-        raise NothingHeard("I did not hear anything. Press Enter and speak.")
+        raise NothingHeard(NOT_HEARD)
     text = clean_transcript(await transcribe(pcm, rate))
     if not text or looks_runaway(text):
         raise NothingHeard("I heard sound but no words. Please try again.")
@@ -189,11 +255,26 @@ def run(args) -> int:
     async def main() -> str:
         chunks = mic_chunks()
         if detector is not None:
-            from .wake import wait_for_wake
+            from .wake import QUIET_MIC, Feedback, wait_for_wake
 
             print('Say "Hey Aaria"...', file=sys.stderr, flush=True)
-            await wait_for_wake(chunks, detector)
+            feedback = Feedback(
+                detector.threshold,
+                sys.stderr,
+                confirm_frames=detector.confirm_frames,
+                scores=getattr(args, "scores", False),
+                inplace=sys.stderr.isatty(),
+            )
+            try:
+                await wait_for_wake(chunks, detector, feedback)
+            finally:
+                feedback.finish()
+            beeped = await asyncio.to_thread(wake_beep)
             print("Yes? Listening.", file=sys.stderr, flush=True)
+            if feedback.woke_too_quiet():
+                print(QUIET_MIC, file=sys.stderr, flush=True)
+            if beeped:
+                await skip_audio(chunks, BEEP_MS / 1000 + BEEP_TAIL_S)
         listen = hear_once(chunks, stt.transcribe, wait_s=args.wait, max_s=args.max_seconds)
         if getattr(args, "or_type", False):
             print("Listening... speak now, or start typing.", file=sys.stderr, flush=True)
@@ -201,7 +282,7 @@ def run(args) -> int:
         return await listen
 
     try:
-        print(asyncio.run(main()), flush=True)
+        print_words(asyncio.run(main()))
         return 0
     except NothingHeard as exc:
         print(str(exc), file=sys.stderr)
