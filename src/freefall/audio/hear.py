@@ -121,13 +121,13 @@ BEEP_TAIL_S = 0.15
 def wake_beep() -> bool:
     """A short tone when "Hey Aaria" is heard, so the person knows to speak
     without watching the window. Windows only (winsound comes with Python);
-    AARIA_BEEP=off turns it off. True when it played."""
+    AARIA_BEEP=off (or 0, no, false) turns it off. True when it played."""
     import os
     import sys
 
     if sys.platform != "win32":
         return False
-    if os.environ.get("AARIA_BEEP", "").strip().lower() == "off":
+    if os.environ.get("AARIA_BEEP", "").strip().lower() in ("off", "0", "no", "false"):
         return False
     try:
         import winsound
@@ -266,13 +266,16 @@ def run(args) -> int:
                 inplace=sys.stderr.isatty(),
             )
             try:
-                await wait_for_wake(chunks, detector, feedback)
+                # _flowing: a microphone that stops sending (blocked, unplugged, the
+                # laptop woke from sleep) ends the wait with MIC_SILENT instead of
+                # leaving the window waiting, and the launcher starts it again.
+                await wait_for_wake(_flowing(chunks, args.wait), detector, feedback)
             finally:
                 feedback.finish()
             beeped = await asyncio.to_thread(wake_beep)
             print("Yes? Listening.", file=sys.stderr, flush=True)
             if feedback.woke_too_quiet():
-                print(QUIET_MIC, file=sys.stderr, flush=True)
+                feedback.say(QUIET_MIC)
             if beeped:
                 await skip_audio(chunks, BEEP_MS / 1000 + BEEP_TAIL_S)
         listen = hear_once(chunks, stt.transcribe, wait_s=args.wait, max_s=args.max_seconds)

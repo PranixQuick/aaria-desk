@@ -15,15 +15,17 @@ wake it in a quiet room, 77% over noise, about 0.3 false wakes an hour
         if det.detect(frame): ...                # once per spoken "Hey Aaria"
 
 While it waits, Feedback (AD-14) shows the person that it is listening and
-what it hears: the microphone level in a word and how close the best "Hey
-Aaria" so far came.
+what it hears: the microphone level in a word and how close to "Hey Aaria"
+the sound came, now and at best.
 """
 
 from __future__ import annotations
 
+import array
 import json
 import math
 import os
+import textwrap
 from pathlib import Path
 from typing import AsyncIterator, TextIO
 
@@ -131,51 +133,42 @@ class Detector:
 
 # What the person waiting at 'Say "Hey Aaria"' is shown (AD-14).
 REPORT_FRAMES = 25  # one status line every 2 s (25 frames of 80 ms)
-HINT_REPORTS = 5  # the quiet-microphone hint looks back over 10 s
+HINT_REPORTS = 5  # the quiet-microphone sentence looks back over 10 s
 SHOW_SCORE = 0.05  # --scores prints every score above this
 # The microphone level is the loudest 80 ms of a status line's 2 s, in dBFS:
 # 0 is the loudest a microphone can send, and speech at a laptop is usually
 # between -30 and -15.
 QUIET_DBFS = -35.0  # below: "quiet"
-LOUD_DBFS = -9.0  # from here: "loud" (speech this loud is cut off at the limit)
-# Quieter than the recorder takes for speech at all: the request after "Hey
-# Aaria" is cut out by vad.EnergyVAD, which opens above its min_db. The wake
-# word is not what fails first. Measured with the shipped model and the
-# held-out clip: it still wakes at 1/190 of the clip's level (loudest frame
-# -64 dBFS), and stops waking once hiss comes within about 10 dB of the voice.
-TOO_QUIET_DBFS = EnergyVAD.min_db
-# A sound someone may be making, as against a silent room: SOUND_FRAMES frames
-# in a row (a syllable or more) standing SOUND_DB above the quietest frame of
-# the same 2 s. A steady fan or hum stays level, and clicks and key presses
-# are shorter than a frame each, so none of those is one.
-SOUND_DB = 10.0
-SOUND_FRAMES = 3
-FLOOR_DBFS = -90.0  # the quietest frame counts as this at least (no signal at all is -120)
+LOUD_DBFS = -9.0  # from here, or with a sample at the limit: "loud" (speech this loud is cut off)
+# Too quiet for the request that follows "Hey Aaria". The recorder
+# (vad.EnergyVAD) opens above its min_db; measured with the recorded sentence
+# (4.0 s kept at -30 dBFS), it keeps 3.2 s at -41, 1.2 s at -43 and nothing
+# at -45. The wake word is not what fails first: the shipped model still wakes
+# on the held-out clip at 1/190 of its level (loudest frame -64 dBFS), and
+# stops waking once hiss comes within about 6 dB of the voice.
+TOO_QUIET_DBFS = EnergyVAD.min_db + 5.0
+# A try at "Hey Aaria" that Aaria half-heard: the score reaches NEAR_SCORE and
+# stays there for as long as waking needs. Measured with the shipped model: a
+# voice 4 to 8 dB above the hiss scores 0.2 to 0.8 when it does not wake;
+# speech that is not "Hey Aaria" stays under 0.12 and noise alone at 0.00.
+# Tries less than TRY_GAP_FRAMES apart count as one, like the detector's own
+# pause after it wakes.
+NEAR_SCORE = 0.2
+TRY_GAP_FRAMES = 25
 QUIET_MIC = "Your microphone is very quiet — move closer or raise the mic level in Windows Sound settings."
 
 
-def level_name(loudest_dbfs: float, heard: bool = True) -> str:
+def level_name(loudest_dbfs: float, heard: bool = True, clipped: bool = False) -> str:
     """The microphone level in a word. `heard` is False when every sample was
-    zero: a muted, blocked or switched-off microphone sends exactly nothing,
-    an open one almost never does."""
+    zero (a muted, blocked or switched-off microphone sends exactly nothing;
+    an open one almost never does); `clipped` when a sample was at the limit."""
     if not heard:
         return "no sound"
+    if clipped or loudest_dbfs >= LOUD_DBFS:
+        return "loud"
     if loudest_dbfs < QUIET_DBFS:
         return "quiet"
-    if loudest_dbfs < LOUD_DBFS:
-        return "OK"
-    return "loud"
-
-
-def has_sound(levels: list[float]) -> bool:
-    """Whether these frame levels (dBFS) hold a sound someone may be making."""
-    above = max(min(levels), FLOOR_DBFS) + SOUND_DB
-    run = 0
-    for db in levels:
-        run = run + 1 if db >= above else 0
-        if run >= SOUND_FRAMES:
-            return True
-    return False
+    return "OK"
 
 
 def _shown(score: float) -> str:
@@ -189,13 +182,16 @@ class Feedback:
     to `out`:
 
       - every 2 s a status line: the microphone level in a word (no sound,
-        quiet, OK, loud) and the best "Hey Aaria" score so far beside the
-        score that wakes it. The best score is the one kept up for
-        `confirm_frames` frames in a row, which is what waking needs, so it
-        reaches the threshold exactly when Aaria wakes;
-      - QUIET_MIC, once, when sounds kept coming for 10 s and none was loud
-        enough to be taken for speech. A silent room is not told this: nobody
-        is speaking there, and the status line already says "quiet".
+        quiet, OK, loud) and the "Hey Aaria" score, now (these 2 s) and the
+        best so far, beside the score that wakes it. A score counts once it
+        is kept up for `confirm_frames` frames in a row, which is what waking
+        needs, so the number reaches the threshold exactly when Aaria wakes.
+        A microphone that has sent nothing at all for 10 s is asked about in
+        the line itself (is it muted?);
+      - QUIET_MIC, once, when for 10 s nothing was louder than TOO_QUIET_DBFS
+        and Aaria half-heard two tries at "Hey Aaria" in that time. The tries
+        are what tells a person speaking from a silent room, a television
+        next door or a fan, none of which is told its microphone is quiet.
         woke_too_quiet() is the same check on the "Hey Aaria" that woke it;
       - with `scores`, every score above SHOW_SCORE as it happens and the
         levels in numbers, to find out why it does not wake.
@@ -219,28 +215,55 @@ class Feedback:
         self.confirm_frames = max(1, confirm_frames)
         self.scores = scores
         self.inplace = inplace and not scores  # score lines scroll, so the status scrolls with them
-        self.best = 0.0
+        self.best = 0.0  # the best kept score so far
         self.hinted = False  # QUIET_MIC has been said
         self.loudest: float | None = None  # dBFS, of the newest status line's 2 s
+        self._frames = 0  # frames so far
         self._last: list[float] = []  # the newest confirm_frames scores
+        self._now = 0.0  # the best kept score since the last status line
+        self._near_at = -TRY_GAP_FRAMES - 1  # the newest frame whose kept score was a try
+        self._tries: list[int] = []  # the frame each try began at
+        self._tail: list[float] = []  # dBFS of the newest REPORT_FRAMES frames
         self._levels: list[float] = []  # dBFS of each frame since the last status line
         self._heard = False  # one of those frames had a sample that is not zero
-        self._before: tuple[list[float], bool] = ([], False)  # the same two, of the status line before
-        self._recent: list[tuple[float, bool]] = []  # (loudest dBFS, had a sound) per status line
+        self._clipped = False  # one of them had a sample at the limit
+        self._before: tuple[list[float], bool, bool] = ([], False, False)  # the same three, one status line back
+        self._recent: list[float] = []  # the loudest dBFS of each of the newest HINT_REPORTS status lines
+        self._silent = 0  # status lines in a row with no sound at all
         self._lines = 0  # status lines so far
         self._drawn = 0  # width of the status line on screen, when drawn in place
         self._open = True  # False once a write failed
 
     def frame(self, pcm: bytes, score: float) -> None:
         """One 80 ms frame and the score the detector gave it."""
+        samples = array.array("h")
+        samples.frombytes(pcm[: len(pcm) // 2 * 2])
         db = rms_dbfs(pcm)
+        self._frames += 1
         self._levels.append(db)
-        self._heard = self._heard or any(pcm)
+        self._tail = (self._tail + [db])[-REPORT_FRAMES:]
+        if samples:
+            high, low = max(samples), min(samples)
+            self._heard = self._heard or high != 0 or low != 0
+            self._clipped = self._clipped or high >= 32767 or low <= -32768
         self._last = (self._last + [score])[-self.confirm_frames :]
         if len(self._last) == self.confirm_frames:
-            self.best = max(self.best, min(self._last))
-        if self.scores and score > SHOW_SCORE:
-            self._line(f"  score {_shown(score)} (needs {self.threshold:.2f}), microphone {db:.0f} dB")
+            kept = min(self._last)
+            self.best = max(self.best, kept)
+            self._now = max(self._now, kept)
+            if kept >= NEAR_SCORE:
+                if self._frames - self._near_at > TRY_GAP_FRAMES:
+                    self._tries.append(self._frames)
+                self._near_at = self._frames
+        if self.scores:
+            if self._frames == 1:
+                self._line("Each score is for about the 2 s of sound before it, heard at the level beside it.")
+                self._line(
+                    f"0 dB is the loudest a microphone can send. Aaria wakes when {self.confirm_frames} scores "
+                    f"in a row reach {self.threshold:.2f}."
+                )
+            if score > SHOW_SCORE:
+                self._line(f"  score {_shown(score)}, heard at {max(self._tail):.0f} dB")
         if len(self._levels) >= REPORT_FRAMES:
             self._report()
 
@@ -248,53 +271,64 @@ class Feedback:
         """The waiting is over (woken, or the microphone stopped): say what
         the last 2 s were like, and end a status line drawn in place."""
         if self._levels:
-            text, _, _ = self._take(last=True)
-            self._status(text)
+            self._status(self._take(last=True)[0])
         if self._drawn:
             self._write("\n")
             self._drawn = 0
 
     def woke_too_quiet(self) -> bool:
         """After finish(), when "Hey Aaria" woke it: True, once, if even that
-        was quieter than the recorder takes for speech. The request that
-        follows would not be heard, so this is the moment to say QUIET_MIC."""
+        was too quiet for the recorder. The request that follows would be cut
+        short or lost, so this is the moment to say() QUIET_MIC."""
         if self.hinted or self.loudest is None or self.loudest >= TOO_QUIET_DBFS:
             return False
         self.hinted = True
         return True
 
+    def say(self, text: str) -> None:
+        """A line of its own, broken between words in a console window."""
+        self._line(text)
+
     def _report(self) -> None:
-        text, loudest, sound = self._take()
-        self._recent = (self._recent + [(loudest, sound)])[-HINT_REPORTS:]
+        text, loudest = self._take()
+        self._recent = (self._recent + [loudest])[-HINT_REPORTS:]
+        since = self._frames - HINT_REPORTS * REPORT_FRAMES
+        self._tries = [began for began in self._tries if began > since]
         if (
             not self.hinted
             and len(self._recent) == HINT_REPORTS
-            and all(db < TOO_QUIET_DBFS for db, _ in self._recent)
-            and sum(had_sound for _, had_sound in self._recent) >= 2
+            and all(db < TOO_QUIET_DBFS for db in self._recent)
+            and len(self._tries) >= 2
         ):
             self.hinted = True
             self._line(QUIET_MIC)
         self._status(text)
 
-    def _take(self, last: bool = False) -> tuple[str, float, bool]:
-        """The frames since the last status line, as (status text, loudest
-        dBFS, had a sound). The `last` line looks at the last 2 s, not only at
-        the frames left over, so it still holds the "Hey Aaria" that woke it."""
-        levels, heard = self._levels, self._heard
+    def _take(self, last: bool = False) -> tuple[str, float]:
+        """The status text for the frames since the last status line, and
+        their loudest level. The `last` line looks at the last 2 s, not only
+        at the frames left over, so it still holds the "Hey Aaria" that woke it."""
+        levels, heard, clipped = self._levels, self._heard, self._clipped
         if last:
             levels = (self._before[0] + levels)[-REPORT_FRAMES:]
-            heard = heard or self._before[1]
-        self._before = (self._levels, self._heard)
-        self._levels, self._heard = [], False
+            heard, clipped = heard or self._before[1], clipped or self._before[2]
+        else:
+            self._silent = 0 if heard else self._silent + 1
+        self._before = (self._levels, self._heard, self._clipped)
+        now, self._now = self._now, 0.0
+        self._levels, self._heard, self._clipped = [], False, False
         loudest, quietest = max(levels), min(levels)
         self.loudest = loudest
-        text = (
-            f'microphone: {level_name(loudest, heard)}; best "Hey Aaria" so far: '
-            f"{_shown(self.best)} (needs {self.threshold:.2f})"
-        )
+        if not heard and self._silent >= HINT_REPORTS:
+            text = "microphone: no sound. Is it muted or switched off?"
+        else:
+            text = (
+                f'microphone: {level_name(loudest, heard, clipped)}; "Hey Aaria" now {_shown(now)}, '
+                f"best {_shown(self.best)} (needs {self.threshold:.2f})"
+            )
         if self.scores:
             text += f"; loudest {loudest:.0f} dB, quietest {quietest:.0f} dB"
-        return text, loudest, has_sound(levels)
+        return text, loudest
 
     def _status(self, text: str) -> None:
         self._lines += 1
@@ -312,6 +346,8 @@ class Feedback:
         if self._drawn:
             self._write("\r" + " " * self._drawn + "\r")
             self._drawn = 0
+        if self.inplace:  # a console window breaks a long line in the middle of a word
+            text = textwrap.fill(text, self._columns() - 1)
         self._write(text + "\n")
 
     def _columns(self) -> int:

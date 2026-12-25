@@ -157,7 +157,8 @@ goto ask
 
 :wake
 echo Hands-free: say "Hey Aaria", wait for the beep, then say your task.
-echo The line below shows what Aaria hears. Close this window to stop.
+echo The line below shows what Aaria hears ("quiet" until you speak).
+echo Close this window to stop.
 "%PY%" -I -B -m freefall.cli hear --wake --language "%AARIA_LANGUAGE%" > "%HEARD%"
 set "CODE=%ERRORLEVEL%"
 if "%CODE%"=="3" goto need_model
